@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jaiz Bank — Digital & AI Maturity Assessment</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/custom.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="top-nav">
+  <div class="nav-brand">
+    <img src="assets/jaiz-logo.svg" alt="Jaiz Bank" height="28">
+  </div>
+  <div class="nav-links">
+    <a class="nav-link active" data-screen="welcome" href="#">Home</a>
+    <a class="nav-link" data-screen="assessment" href="#">Benchmark</a>
+    <a class="nav-link" data-screen="results" href="#">Results</a>
+    <a class="nav-link" data-screen="ai-adviser" href="#">AI Adviser</a>
+    <a class="nav-link" data-screen="aggregation" href="#">Company View</a>
+    <a class="nav-link" data-screen="export" href="#">Export</a>
+  </div>
+</nav>
+
+<!-- WELCOME SCREEN -->
+<div id="screen-welcome" class="screen">
+  <div class="welcome-hero">
+    <h1>How digitally mature is<br>your department?</h1>
+    <p>A self-assessment covering 12 areas of digital and AI maturity — from strategy and data to cybersecurity and innovation — designed for Jaiz Bank.</p>
+    <button id="btn-start" class="btn-primary">Start the Assessment</button>
+    <button id="btn-load-sample" class="btn-secondary">Load Sample Answers</button>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-number">12</div>
+        <div class="stat-label">Assessment Areas</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">60</div>
+        <div class="stat-label">Questions</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">5</div>
+        <div class="stat-label">Maturity Levels</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-number">~20</div>
+        <div class="stat-label">Minutes</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="welcome-info">
+    <div class="card">
+      <h2>How the benchmark works</h2>
+      <p class="subtitle">This is a self-assessment — be honest rather than generous.</p>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="info-icon">📋</span>
+          <div>
+            <strong>12 areas, 5 questions each</strong>
+            <p>Covering strategy, data, customer experience, automation, AI, cybersecurity, skills, culture, infrastructure, innovation, compliance, and digital products.</p>
+          </div>
+        </div>
+        <div class="info-item">
+          <span class="info-icon">📊</span>
+          <div>
+            <strong>5 maturity levels per question</strong>
+            <p>Pick the description that best matches how your department operates today — not where you hope to be.</p>
+          </div>
+        </div>
+        <div class="info-item">
+          <span class="info-icon">🤖</span>
+          <div>
+            <strong>AI-powered advisory</strong>
+            <p>Get tailored recommendations, a 90-day action plan, and AI use cases specific to your department — powered by Google Gemini.</p>
+          </div>
+        </div>
+        <div class="info-item">
+          <span class="info-icon">🏢</span>
+          <div>
+            <strong>Department & company rollup</strong>
+            <p>Submit assessments from across the bank to see department-level and company-wide maturity scores.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE SCREEN -->
+<div id="screen-profile" class="screen hidden">
+  <div class="profile-container">
+    <div class="card">
+      <h2>Your Details</h2>
+      <p class="subtitle">Tell us about your role so we can tailor the results.</p>
+      <form id="profile-form">
+        <div class="form-group">
+          <label for="profile-name">Full Name</label>
+          <input type="text" id="profile-name" placeholder="Enter your name" required>
+        </div>
+        <div class="form-group">
+          <label for="profile-role">Role</label>
+          <select id="profile-role" required>
+            <option value="">Select your role...</option>
+            <option value="MD">Managing Director (MD)</option>
+            <option value="ED">Executive Director (ED)</option>
+            <option value="HOD">Head of Department (HOD)</option>
+            <option value="Staff">Staff</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="profile-department">Department</label>
+          <select id="profile-department" required>
+            <option value="">Select department...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="profile-division">Division</label>
+          <select id="profile-division" required>
+            <option value="">Select division...</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 0.5rem;">Continue to Assessment →</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ASSESSMENT SCREEN -->
+<div id="screen-assessment" class="screen hidden">
+  <div class="assessment-layout">
+    <div class="area-sidebar" id="area-tabs"></div>
+    <div class="questions-panel">
+      <div class="progress-container">
+        <span id="progress-text">0 of 60 answered</span>
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-bar" style="width: 0%"></div>
+        </div>
+        <button class="btn-sm btn-green" onclick="document.querySelectorAll('.nav-link')[2].click()">View Results →</button>
+      </div>
+      <div id="questions-container"></div>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS SCREEN -->
+<div id="screen-results" class="screen hidden">
+  <div class="results-container">
+    <div class="results-header">
+      <h1>Your Digital Maturity Profile</h1>
+      <p style="color: var(--text-secondary);">Based on your self-assessment across 12 areas</p>
+    </div>
+
+    <div class="overall-score-display" id="overall-score-display">
+      <div class="score-circle">
+        <span class="score-number" id="overall-score">0</span>
+        <span class="score-of">/5</span>
+      </div>
+      <div class="score-info">
+        <h2 id="overall-label">Not assessed</h2>
+        <p id="overall-description">Complete the assessment to see your maturity level.</p>
+      </div>
+    </div>
+
+    <div class="results-grid">
+      <div class="results-card results-card-full">
+        <h3>📊 Maturity Radar</h3>
+        <div style="max-width: 500px; margin: 0 auto;">
+          <canvas id="radar-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="results-card">
+        <h3>💪 Strongest Areas</h3>
+        <div id="strengths-list"></div>
+      </div>
+
+      <div class="results-card">
+        <h3>🎯 Where to Focus</h3>
+        <div id="focus-list"></div>
+      </div>
+
+      <div class="results-card results-card-full">
+        <h3>💡 What Stands Out</h3>
+        <p class="standout-text" id="standout-text">Complete the assessment to see insights.</p>
+      </div>
+
+      <div class="results-card results-card-full">
+        <h3>📈 Scores by Area</h3>
+        <div id="scores-by-area"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI ADVISER SCREEN -->
+<div id="screen-ai-adviser" class="screen hidden">
+  <div class="ai-container">
+    <div class="card">
+      <h2>🤖 AI Advisory Report</h2>
+      <p class="subtitle">Get personalised recommendations powered by Google Gemini. The AI only sees what you've entered in this benchmark.</p>
+
+      <div class="api-key-section">
+        <div class="api-key-row">
+          <div class="form-group">
+            <label for="gemini-api-key">Gemini API Key</label>
+            <input type="password" id="gemini-api-key" placeholder="Enter your Gemini API key">
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button id="btn-generate-report" class="btn-primary">Generate Report</button>
+            <button id="btn-stop-generation" class="btn-sm hidden" style="color: #ef4444; border-color: #ef4444;">Stop</button>
+          </div>
+        </div>
+        <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.5rem;">AI-generated answers — check anything important.</p>
+      </div>
+
+      <div id="ai-report-section" class="hidden">
+        <div class="section-divider"></div>
+        <div id="ai-report-content" class="ai-report-content"></div>
+      </div>
+
+      <div id="ai-chat-section" class="hidden" style="margin-top: 2rem;">
+        <div class="section-divider"></div>
+        <h3 style="margin-bottom: 1rem;">💬 Ask About Your Results</h3>
+        <div id="chat-messages" class="chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="ai-chat-input" placeholder="Ask a follow-up question...">
+          <button id="btn-chat-send" class="btn-sm btn-green">Ask</button>
+          <button id="btn-chat-clear" class="btn-sm">Clear</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AGGREGATION / COMPANY VIEW SCREEN -->
+<div id="screen-aggregation" class="screen hidden">
+  <div class="aggregation-container">
+    <div class="card" style="margin-bottom: 1.5rem;">
+      <h2>🏢 Company-Wide View</h2>
+      <p class="subtitle">Aggregated scores from all submitted assessments across departments.</p>
+      <div style="display: flex; gap: 1rem; align-items: center; margin-top: 1rem;">
+        <button id="btn-submit-assessment" class="btn-primary">Submit My Assessment</button>
+        <span style="color: var(--text-secondary); font-size: 0.9rem;">Total assessments: <strong id="total-assessments">0</strong></span>
+      </div>
+    </div>
+
+    <div id="aggregation-empty">
+      <div class="card" style="text-align: center; padding: 3rem;">
+        <span style="font-size: 3rem;">📊</span>
+        <h3 style="margin-top: 1rem;">No Assessments Submitted Yet</h3>
+        <p style="color: var(--text-secondary);">Complete and submit assessments to see department and company-wide results here.</p>
+      </div>
+    </div>
+
+    <div id="aggregation-results" class="hidden">
+      <div class="company-summary">
+        <div class="score-circle">
+          <span class="score-number" id="company-score">0</span>
+          <span class="score-of">/5</span>
+        </div>
+        <div>
+          <h3>Company Overall: <span id="company-label">-</span></h3>
+          <p style="color: var(--text-secondary); font-size: 0.9rem;">Based on <span id="company-respondents">0</span> respondents</p>
+        </div>
+      </div>
+
+      <div class="results-grid">
+        <div class="results-card results-card-full">
+          <h3>Department Comparison</h3>
+          <div style="max-width: 500px; margin: 0 auto;">
+            <canvas id="comparison-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="results-card results-card-full">
+          <h3>Department Scores</h3>
+          <table class="dept-table">
+            <thead>
+              <tr>
+                <th>Department</th>
+                <th>Respondents</th>
+                <th>Score</th>
+                <th>Maturity Level</th>
+              </tr>
+            </thead>
+            <tbody id="dept-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT SCREEN -->
+<div id="screen-export" class="screen hidden">
+  <div class="export-container">
+    <div class="card">
+      <h2>📥 Take Your Results With You</h2>
+      <p class="subtitle">Download, share, or save your assessment results.</p>
+
+      <div class="export-grid" style="margin-top: 1.5rem;">
+        <button id="btn-export-pdf" class="export-btn">
+          <span class="export-icon">📄</span>
+          <div>
+            <div class="export-label">Download PDF</div>
+            <div class="export-desc">Full report with scores, chart, answers, and AI report</div>
+          </div>
+        </button>
+
+        <button id="btn-export-png" class="export-btn">
+          <span class="export-icon">🖼️</span>
+          <div>
+            <div class="export-label">Download PNG</div>
+            <div class="export-desc">Radar chart image for presentations</div>
+          </div>
+        </button>
+
+        <button id="btn-export-csv" class="export-btn">
+          <span class="export-icon">📊</span>
+          <div>
+            <div class="export-label">Download CSV</div>
+            <div class="export-desc">Scores and answers in spreadsheet format</div>
+          </div>
+        </button>
+
+        <button id="btn-copy-summary" class="export-btn">
+          <span class="export-icon">📋</span>
+          <div>
+            <div class="export-label">Copy Summary</div>
+            <div class="export-desc">Short text summary for email or chat</div>
+          </div>
+        </button>
+
+        <button id="btn-save-answers" class="export-btn">
+          <span class="export-icon">💾</span>
+          <div>
+            <div class="export-label">Save Answers</div>
+            <div class="export-desc">Download a file to resume later or compare over time</div>
+          </div>
+        </button>
+
+        <button id="btn-load-answers" class="export-btn">
+          <span class="export-icon">📂</span>
+          <div>
+            <div class="export-label">Load Answers</div>
+            <div class="export-desc">Restore a previously saved assessment</div>
+          </div>
+        </button>
+
+        <button id="btn-clear-all" class="export-btn danger" style="grid-column: 1 / -1;">
+          <span class="export-icon">🗑️</span>
+          <div>
+            <div class="export-label">Clear Everything</div>
+            <div class="export-desc">Reset all answers, profile, and AI report in this browser</div>
+          </div>
+        </button>
+      </div>
+
+      <input type="file" id="load-file-input" accept=".json" style="display: none;">
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<footer class="site-footer">
+  <p>Jaiz Bank Digital & AI Maturity Assessment</p>
+  <p>Results are a self-assessment, not an audit. &copy; 2026 Jaiz Bank PLC</p>
+</footer>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
