@@ -16,7 +16,7 @@ async function downloadPDF(profile, areaScores, overall, maturityLabel, aiReport
   }
 
   // Cover
-  doc.setFillColor(0, 64, 128);
+  doc.setFillColor(7, 22, 51);
   doc.rect(0, 0, pageWidth, 60, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(24);
@@ -24,7 +24,7 @@ async function downloadPDF(profile, areaScores, overall, maturityLabel, aiReport
   doc.text('Digital & AI Maturity Assessment', margin, 30);
   doc.setFontSize(14);
   doc.setFont(undefined, 'normal');
-  doc.text('Jaiz Bank', margin, 42);
+  doc.text('Self-assessment report', margin, 42);
   doc.setFontSize(10);
   doc.text(new Date().toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' }), margin, 52);
 
@@ -49,7 +49,7 @@ async function downloadPDF(profile, areaScores, overall, maturityLabel, aiReport
   doc.text('Overall Maturity Score', margin, y);
   y += 8;
   doc.setFontSize(20);
-  doc.setTextColor(0, 64, 128);
+  doc.setTextColor(0, 98, 230);
   doc.text(`${overall}/5 — ${maturityLabel}`, margin, y);
   doc.setTextColor(0, 0, 0);
   y += 15;
@@ -133,10 +133,10 @@ async function downloadPDF(profile, areaScores, overall, maturityLabel, aiReport
   const pageCount = doc.internal.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
-    doc.text(`Jaiz Bank Digital & AI Maturity Assessment — Page ${i} of ${pageCount}`, margin, 290);
+    doc.text(`Digital & AI Maturity Assessment — Page ${i} of ${pageCount}`, margin, 290);
   }
 
-  doc.save(`jaiz-maturity-${profile.department.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`);
+  doc.save(`maturity-${profile.department.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`);
 }
 
 function downloadPNG() {
@@ -144,7 +144,7 @@ function downloadPNG() {
   if (!radarCanvas) return;
 
   const link = document.createElement('a');
-  link.download = `jaiz-maturity-radar-${Date.now()}.png`;
+  link.download = `maturity-radar-${Date.now()}.png`;
   link.href = radarCanvas.toDataURL('image/png');
   link.click();
 }
@@ -176,7 +176,7 @@ function downloadCSV(profile, areaScores) {
 
   const blob = new Blob([csv], { type: 'text/csv' });
   const link = document.createElement('a');
-  link.download = `jaiz-maturity-${profile.department.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.csv`;
+  link.download = `maturity-${profile.department.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.csv`;
   link.href = URL.createObjectURL(blob);
   link.click();
   URL.revokeObjectURL(link.href);
@@ -186,7 +186,7 @@ function copySummary(profile, areaScores, overall, maturityLabel) {
   const topAreas = [...areaScores].filter(a => a.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
   const bottomAreas = [...areaScores].filter(a => a.score > 0).sort((a, b) => a.score - b.score).slice(0, 3);
 
-  let text = `JAIZ BANK DIGITAL & AI MATURITY ASSESSMENT\n`;
+  let text = `DIGITAL & AI MATURITY ASSESSMENT\n`;
   text += `${'='.repeat(45)}\n\n`;
   text += `Assessed by: ${profile.name} (${profile.role})\n`;
   text += `Department: ${profile.department} | Division: ${profile.division}\n`;
@@ -218,7 +218,7 @@ function saveAnswers() {
 
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
-  link.download = `jaiz-assessment-${Date.now()}.json`;
+  link.download = `maturity-assessment-${Date.now()}.json`;
   link.href = URL.createObjectURL(blob);
   link.click();
   URL.revokeObjectURL(link.href);

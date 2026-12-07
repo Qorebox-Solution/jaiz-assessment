@@ -1,10 +1,16 @@
 let radarChart = null;
-let comparisonChart = null;
 
-const JAIZ_GREEN = '#004080';
-const JAIZ_GREEN_LIGHT = 'rgba(0, 64, 128, 0.15)';
-const JAIZ_GOLD = '#FFBF00';
-const JAIZ_GOLD_LIGHT = 'rgba(255, 191, 0, 0.15)';
+const NAVY = '#0072FE';
+const NAVY_FILL = 'rgba(0, 114, 254, 0.14)';
+const COMPARE = '#0F1B2D';
+const INK_3 = '#8A94A6';
+const GRID = 'rgba(15, 27, 45, 0.08)';
+
+// Split "Data Management & Analytics" into ["Data Management", "& Analytics"] so labels don't collide.
+function wrapLabel(name) {
+  const parts = name.split(' & ');
+  return parts.length === 2 ? [parts[0], '& ' + parts[1]] : name;
+}
 
 function createRadarChart(canvasId, areaScores, comparisonScores = null) {
   const canvas = document.getElementById(canvasId);
@@ -15,77 +21,66 @@ function createRadarChart(canvasId, areaScores, comparisonScores = null) {
     radarChart = null;
   }
 
-  const labels = areaScores.map(a => a.name);
-  const data = areaScores.map(a => a.score);
-
-  const datasets = [
-    {
-      label: 'Your Score',
-      data: data,
-      backgroundColor: JAIZ_GREEN_LIGHT,
-      borderColor: JAIZ_GREEN,
-      borderWidth: 2,
-      pointBackgroundColor: JAIZ_GREEN,
-      pointBorderColor: '#fff',
-      pointBorderWidth: 2,
-      pointRadius: 5,
-      pointHoverRadius: 7
-    }
-  ];
+  const datasets = [{
+    label: 'Your department',
+    data: areaScores.map(a => a.score),
+    backgroundColor: NAVY_FILL,
+    borderColor: NAVY,
+    borderWidth: 2,
+    pointBackgroundColor: NAVY,
+    pointBorderColor: '#fff',
+    pointBorderWidth: 2,
+    pointRadius: 4,
+    pointHoverRadius: 6
+  }];
 
   if (comparisonScores) {
     datasets.push({
-      label: 'Comparison',
+      label: 'Company average',
       data: comparisonScores.map(a => a.score),
-      backgroundColor: JAIZ_GOLD_LIGHT,
-      borderColor: JAIZ_GOLD,
+      backgroundColor: 'transparent',
+      borderColor: COMPARE,
       borderWidth: 2,
-      pointBackgroundColor: JAIZ_GOLD,
-      pointBorderColor: '#fff',
-      pointBorderWidth: 2,
-      pointRadius: 4,
-      pointHoverRadius: 6,
-      borderDash: [5, 5]
+      borderDash: [5, 4],
+      pointBackgroundColor: '#fff',
+      pointBorderColor: COMPARE,
+      pointBorderWidth: 1.5,
+      pointRadius: 3
     });
   }
 
   radarChart = new Chart(canvas, {
     type: 'radar',
-    data: { labels, datasets },
+    data: { labels: areaScores.map(a => wrapLabel(a.name)), datasets },
     options: {
       responsive: true,
       maintainAspectRatio: true,
+      animation: { duration: 500 },
+      layout: { padding: 4 },
       scales: {
         r: {
-          beginAtZero: true,
           min: 0,
           max: 5,
-          ticks: {
-            stepSize: 1,
-            font: { size: 11 },
-            backdropColor: 'transparent'
-          },
-          pointLabels: {
-            font: { size: 11, weight: '500' },
-            padding: 15
-          },
-          grid: {
-            color: 'rgba(0,0,0,0.08)'
-          },
-          angleLines: {
-            color: 'rgba(0,0,0,0.08)'
-          }
+          ticks: { stepSize: 1, display: true, font: { family: 'Inter', size: 10 }, color: INK_3, backdropColor: 'transparent', z: 1 },
+          pointLabels: { font: { family: 'Inter', size: 11, weight: '500' }, color: '#475467', padding: 10 },
+          grid: { color: GRID },
+          angleLines: { color: GRID }
         }
       },
       plugins: {
         legend: {
           display: comparisonScores !== null,
           position: 'bottom',
-          labels: { font: { size: 12 }, padding: 20 }
+          labels: { font: { family: 'Inter', size: 12 }, color: '#475467', usePointStyle: true, pointStyle: 'line', padding: 18 }
         },
         tooltip: {
+          backgroundColor: '#0F1B2D',
+          titleFont: { family: 'Inter', weight: '600' },
+          bodyFont: { family: 'Inter' },
+          padding: 10,
           callbacks: {
-            label: (ctx) => `${ctx.dataset.label}: ${ctx.raw}/5`
+            title: (items) => [].concat(items[0].label).join(' '),
+            label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}/5`
           }
         }
       }
@@ -95,74 +90,8 @@ function createRadarChart(canvasId, areaScores, comparisonScores = null) {
   return radarChart;
 }
 
-function createComparisonRadarChart(canvasId, datasets) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas) return null;
-
-  if (comparisonChart) {
-    comparisonChart.destroy();
-    comparisonChart = null;
-  }
-
-  const colors = [
-    { bg: 'rgba(0, 64, 128, 0.15)', border: '#004080' },
-    { bg: 'rgba(255, 191, 0, 0.15)', border: '#FFBF00' },
-    { bg: 'rgba(59, 130, 246, 0.15)', border: '#3b82f6' },
-    { bg: 'rgba(239, 68, 68, 0.15)', border: '#ef4444' },
-    { bg: 'rgba(168, 85, 247, 0.15)', border: '#a855f7' },
-    { bg: 'rgba(20, 184, 166, 0.15)', border: '#14b8a6' }
-  ];
-
-  const chartDatasets = datasets.map((ds, i) => ({
-    label: ds.label,
-    data: ds.scores.map(a => a.score),
-    backgroundColor: colors[i % colors.length].bg,
-    borderColor: colors[i % colors.length].border,
-    borderWidth: 2,
-    pointBackgroundColor: colors[i % colors.length].border,
-    pointBorderColor: '#fff',
-    pointBorderWidth: 1,
-    pointRadius: 3
-  }));
-
-  comparisonChart = new Chart(canvas, {
-    type: 'radar',
-    data: {
-      labels: datasets[0]?.scores.map(a => a.name) || [],
-      datasets: chartDatasets
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: true,
-      scales: {
-        r: {
-          beginAtZero: true,
-          min: 0,
-          max: 5,
-          ticks: { stepSize: 1, font: { size: 10 }, backdropColor: 'transparent' },
-          pointLabels: { font: { size: 10 }, padding: 10 },
-          grid: { color: 'rgba(0,0,0,0.08)' },
-          angleLines: { color: 'rgba(0,0,0,0.08)' }
-        }
-      },
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: { font: { size: 11 }, padding: 15 }
-        }
-      }
-    }
-  });
-
-  return comparisonChart;
-}
-
 function getRadarChart() {
   return radarChart;
 }
 
-function getComparisonChart() {
-  return comparisonChart;
-}
-
-export { createRadarChart, createComparisonRadarChart, getRadarChart, getComparisonChart };
+export { createRadarChart, getRadarChart };

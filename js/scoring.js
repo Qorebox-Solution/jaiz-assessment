@@ -1,11 +1,11 @@
 import { AREAS } from './questions.js';
 
 const MATURITY_LABELS = [
-  { min: 0, max: 1.5, label: 'Ad-hoc', color: '#dc2626', description: 'No formal approach. Activities are reactive and uncoordinated.' },
-  { min: 1.5, max: 2.5, label: 'Emerging', color: '#ea580c', description: 'Initial awareness and early-stage activities beginning to form.' },
-  { min: 2.5, max: 3.5, label: 'Defined', color: '#FFBF00', description: 'Structured approach in place with documented processes and clear ownership.' },
-  { min: 3.5, max: 4.5, label: 'Managed', color: '#0056a8', description: 'Actively managed with metrics, regular reviews, and continuous improvement.' },
-  { min: 4.5, max: 5.1, label: 'Optimised', color: '#004080', description: 'Industry-leading practices fully embedded and continuously evolving.' }
+  { min: 0, max: 1.5, label: 'Ad-hoc', color: '#C2493A', description: 'No formal approach. Activities are reactive and uncoordinated.' },
+  { min: 1.5, max: 2.5, label: 'Emerging', color: '#DB8B2B', description: 'Initial awareness and early-stage activities beginning to form.' },
+  { min: 2.5, max: 3.5, label: 'Defined', color: '#D9AE2C', description: 'Structured approach in place with documented processes and clear ownership.' },
+  { min: 3.5, max: 4.5, label: 'Managed', color: '#0072FE', description: 'Actively managed with metrics, regular reviews, and continuous improvement.' },
+  { min: 4.5, max: 5.1, label: 'Optimised', color: '#0A2A66', description: 'Industry-leading practices fully embedded and continuously evolving.' }
 ];
 
 function getMaturityLabel(score) {
