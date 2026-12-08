@@ -132,7 +132,7 @@ input, select { font: inherit; color: inherit; }
 .journey { display: flex; align-items: center; gap: .5rem; margin-inline: auto; }
 body[data-route="home"] .journey,
 body[data-route="company"] .journey,
-body[data-route="department"] .journey { visibility: hidden; }
+body[data-route="division"] .journey { visibility: hidden; }
 .journey-step { display: flex; align-items: center; gap: .5rem; font-size: .8125rem; font-weight: 500; color: var(--ink-3); padding: .35rem .6rem; border-radius: 999px; transition: background .15s, color .15s; }
 .journey-step:hover { color: var(--ink); background: var(--sunken); }
 .journey-num { width: 22px; height: 22px; border-radius: 999px; display: grid; place-items: center; font-size: .6875rem; font-weight: 700; border: 1.5px solid var(--line-2); background: var(--surface); }

@@ -163,10 +163,11 @@ function render() {
       renderReport(view);
       break;
     case 'company': isMD() ? renderCompany(view) : renderRestricted(view, 'company'); break;
-    case 'department':
+    case 'department': return go('/division' + (route.args[0] ? '/' + route.args[0] : ''));
+    case 'division':
       if (isMD() && !route.args[0] && !state.profile.department) return go('/company');
       if (canSeeDepartment() && (state.profile.department || isMD())) renderDepartment(view, decodeURIComponent(route.args[0] || ''));
-      else renderRestricted(view, 'department');
+      else renderRestricted(view, 'division');
       break;
     default: renderHome(view);
   }
@@ -194,10 +195,10 @@ function updateAppbar(routeName) {
     link.href = '#/company';
     link.innerHTML = `${icon('building', 16)}<span>Company view</span>`;
   } else {
-    link.href = '#/department';
-    link.innerHTML = `${icon('users', 16)}<span>Department view</span>`;
+    link.href = '#/division';
+    link.innerHTML = `${icon('users', 16)}<span>Division view</span>`;
   }
-  link.classList.toggle('active', routeName === 'company' || routeName === 'department');
+  link.classList.toggle('active', routeName === 'company' || routeName === 'division');
   link.classList.toggle('hidden', !canSeeDepartment());
 }
 
@@ -218,7 +219,7 @@ function renderHome(view) {
     <div class="wrap home-hero-grid">
       <div class="home-hero-copy">
         <div class="eyebrow eyebrow-accent">Digital &amp; AI Maturity Assessment</div>
-        <h1 class="display">How digitally mature is your department?</h1>
+        <h1 class="display">How digitally mature is your division?</h1>
         <p class="lede">A 20-minute self-assessment across twelve areas, from strategy and data to cybersecurity and AI. You get a scored report, your strongest and weakest areas, and an optional AI-generated 90-day plan.</p>
         <div class="hero-actions">
           ${primary}
@@ -250,7 +251,7 @@ function renderHome(view) {
       <li class="step">
         <span class="step-num">01</span>
         <h3>Tell us your role</h3>
-        <p>Your department and division let us tailor your report and group results across the organisation.</p>
+        <p>Your division and group let us tailor your report and group results across the organisation.</p>
       </li>
       <li class="step">
         <span class="step-num">02</span>
@@ -559,7 +560,7 @@ function questionStage(ai, qi) {
 
         <div class="q-count">Question ${qi + 1} of ${area.questions.length}</div>
         <h1 class="q-text" id="q-text">${q.text}</h1>
-        <p class="q-hint">Choose the statement that best describes how your department works <strong>today</strong>.</p>
+        <p class="q-hint">Choose the statement that best describes how your division works <strong>today</strong>.</p>
 
         <div class="ladder" role="radiogroup" aria-labelledby="q-text">
           ${q.options.map(opt => {
@@ -804,7 +805,7 @@ function overviewPanel(areaScores, overall, company) {
         </div>
       </div>
       <div id="area-bars">${areaBars(areaScores, company)}</div>
-      ${company.company ? `<div class="bars-legend"><span><i class="lg-bar"></i> Your department</span><span><i class="lg-dot"></i> Company average</span></div>` : ''}
+      ${company.company ? `<div class="bars-legend"><span><i class="lg-bar"></i> Your division</span><span><i class="lg-dot"></i> Company average</span></div>` : ''}
     </div>
   </div>`;
 }
@@ -909,7 +910,7 @@ function submitAssessment() {
   toast(idx >= 0 ? 'Submission updated' : 'Assessment submitted');
   const btn = $('#btn-submit');
   if (btn) btn.innerHTML = `${icon('upload', 16)} Update submission`;
-  if (['company', 'department'].includes(parseRoute().name)) render();
+  if (['company', 'division'].includes(parseRoute().name)) render();
 }
 
 /* ─────────────────────────────────────────────
@@ -917,7 +918,7 @@ function submitAssessment() {
    ───────────────────────────────────────────── */
 const SUGGESTIONS = [
   'What should we do first?',
-  'Which AI use cases fit my department?',
+  'Which AI use cases fit my division?',
   'How do we move from Defined to Managed?',
   'What are the risks of our weakest area?'
 ];
@@ -930,7 +931,7 @@ function adviserPanel() {
       <div class="card-head">
         <div>
           <h3>${icon('sparkles', 18)} Advisory report</h3>
-          <p class="muted small">Three priorities, a 90-day plan, AI use cases for ${esc(state.profile.department || 'your department')}, and quick wins.</p>
+          <p class="muted small">Three priorities, a 90-day plan, AI use cases for ${esc(state.profile.department || 'your division')}, and quick wins.</p>
         </div>
         <div class="adviser-btns">
           <button class="btn btn-primary" id="btn-generate" ${hasKey ? '' : 'disabled'}>${icon(state.aiReport ? 'refresh' : 'sparkles', 16)} ${state.aiReport ? 'Regenerate' : 'Generate report'}</button>
@@ -958,7 +959,7 @@ function adviserPanel() {
           <div class="ai-empty-grid">
             <div><span>01</span>Three priority recommendations</div>
             <div><span>02</span>A month-by-month 90-day plan</div>
-            <div><span>03</span>AI use cases for your department</div>
+            <div><span>03</span>AI use cases for your division</div>
             <div><span>04</span>Quick wins for this quarter</div>
           </div>
         </div>`}
@@ -1062,7 +1063,7 @@ function renderCompany(view) {
       <div>
         <div class="eyebrow">Company view</div>
         <h1 class="h1">Digital maturity across the organisation</h1>
-        <p class="lede-dark">Combined results from every assessment submitted in this browser, grouped by department.</p>
+        <p class="lede-dark">Combined results from every assessment submitted in this browser, grouped by division.</p>
       </div>
       <div class="page-head-actions">
         ${answeredCount() ? `<button class="btn btn-primary" id="btn-submit-company">${icon('upload', 16)} ${submittedEntry() ? 'Update my submission' : 'Submit my assessment'}</button>` : ''}
@@ -1076,7 +1077,7 @@ function renderCompany(view) {
     <section class="wrap narrow empty">
       <div class="empty-icon">${icon('building', 28)}</div>
       <h2 class="h2">No assessments submitted yet</h2>
-      <p class="lede-dark">When colleagues submit their assessments, department scores and a bank-wide heatmap will appear here.</p>
+      <p class="lede-dark">When colleagues submit their assessments, division scores and a bank-wide heatmap will appear here.</p>
       <div class="hero-actions center">
         ${answeredCount() ? '' : `<a href="#/setup" class="btn btn-primary">Take the assessment</a>`}
         <button class="btn btn-outline" id="btn-demo">Load demo data</button>
@@ -1103,7 +1104,7 @@ function renderCompany(view) {
       <div class="kpi">
         <div class="kpi-label">Respondents</div>
         <div class="kpi-value">${company.totalRespondents}</div>
-        <div class="muted small">across ${departments.length} department${departments.length === 1 ? '' : 's'}</div>
+        <div class="muted small">across ${departments.length} division${departments.length === 1 ? '' : 's'}</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Strongest area</div>
@@ -1117,10 +1118,10 @@ function renderCompany(view) {
       </div>
     </div>
 
-    ${heatCard('Heatmap by department', 'Department', 'Company average', company, depts, d => '#/department/' + encodeURIComponent(d.name))}
+    ${heatCard('Heatmap by division', 'Division', 'Company average', company, depts, d => '#/division/' + encodeURIComponent(d.name))}
 
     <div class="card">
-      <div class="card-head"><h3>Department ranking</h3><span class="muted small">Overall score</span></div>
+      <div class="card-head"><h3>Division ranking</h3><span class="muted small">Overall score</span></div>
       <ul class="rank">
         ${depts.map((d, i) => `
         <li>
@@ -1158,9 +1159,9 @@ function commentsCard(all) {
 }
 
 function renderRestricted(view, kind) {
-  const copy = kind === 'department'
-    ? ['Department view is for EDs and Heads of Division', 'Combined results for a department are available to its ED and Head of Division, and to the MD. Your own report is available to you at any time.']
-    : ['Company view is for the Managing Director', 'Combined results across departments are only available to the MD. Your own report is available to you at any time.'];
+  const copy = kind === 'division'
+    ? ['Division view is for EDs and Heads of Division', 'Combined results for a division are available to its ED and Head of Division, and to the MD. Your own report is available to you at any time.']
+    : ['Company view is for the Managing Director', 'Combined results across divisions are only available to the MD. Your own report is available to you at any time.'];
   view.innerHTML = `
   <section class="wrap narrow empty">
     <div class="empty-icon">${icon('lock', 28)}</div>
@@ -1188,9 +1189,9 @@ function renderDepartment(view, requested) {
     <div class="wrap page-head-inner">
       <div>
         ${isMD() ? `<a href="#/company" class="back-link">${icon('arrowLeft', 16)} Company view</a>` : ''}
-        <div class="eyebrow">Department view</div>
+        <div class="eyebrow">Division view</div>
         <h1 class="h1">${esc(dept)}</h1>
-        <p class="lede-dark">Combined results from assessments submitted by staff in this department.</p>
+        <p class="lede-dark">Combined results from assessments submitted by staff in this division.</p>
       </div>
       <div class="page-head-actions">
         ${answeredCount() && state.profile.department === dept
@@ -1204,14 +1205,14 @@ function renderDepartment(view, requested) {
     <section class="wrap narrow empty">
       <div class="empty-icon">${icon('users', 28)}</div>
       <h2 class="h2">No assessments submitted yet</h2>
-      <p class="lede-dark">When staff in ${esc(dept)} submit their assessments, the department score, a breakdown by division and their comments will appear here.</p>
+      <p class="lede-dark">When staff in ${esc(dept)} submit their assessments, the division score, a breakdown by group and their comments will appear here.</p>
     </section>`;
     $('#btn-submit-dept')?.addEventListener('click', submitAssessment);
     return;
   }
 
   // Treat each division as a group, so the aggregate's "company" row is the department average.
-  const byDivision = aggregateAssessments(mine.map(a => ({ ...a, profile: { ...a.profile, department: a.profile.division || 'Unspecified' } })));
+  const byDivision = aggregateAssessments(mine.map(a => ({ ...a, profile: { ...a.profile, department: a.profile.division || 'No group' } })));
   const deptAvg = byDivision.company;
   const divisions = [...byDivision.departments].sort((a, b) => b.overall - a.overall);
   const areaScores = deptAvg.areaScores.map(a => ({ ...a, maturity: getMaturityLabel(a.score) }));
@@ -1227,14 +1228,14 @@ function renderDepartment(view, requested) {
   <div class="wrap company">
     <div class="kpis">
       <div class="kpi kpi-hero">
-        <div class="kpi-label">Department score</div>
+        <div class="kpi-label">Division score</div>
         <div class="kpi-value">${fmt(deptAvg.overall)}<small>/5</small></div>
         ${levelDot(deptAvg.maturity)}
       </div>
       <div class="kpi">
         <div class="kpi-label">Respondents</div>
         <div class="kpi-value">${mine.length}</div>
-        <div class="muted small">across ${divisions.length} division${divisions.length === 1 ? '' : 's'}</div>
+        <div class="muted small">across ${divisions.length} group${divisions.length === 1 ? '' : 's'}</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Strongest area</div>
@@ -1251,12 +1252,12 @@ function renderDepartment(view, requested) {
     <div class="card">
       <div class="card-head">
         <h3>Scores by area</h3>
-        <span class="muted small">Department average, ranked</span>
+        <span class="muted small">Division average, ranked</span>
       </div>
       ${areaBarsSorted(areaScores)}
     </div>
 
-    ${heatCard('Heatmap by division', 'Division', 'Department average', deptAvg, divisions)}
+    ${heatCard('Heatmap by group', 'Group', 'Division average', deptAvg, divisions)}
 
     <div class="card">
       <div class="card-head"><h3>Respondents</h3><span class="muted small">Overall score per person</span></div>
@@ -1264,14 +1265,14 @@ function renderDepartment(view, requested) {
         ${people.map((a, i) => `
         <li>
           <span class="rank-pos">${i + 1}</span>
-          <span class="rank-name">${esc(personLabel(a.profile))}<small>${esc(categoryLabel(a.profile.role))} · ${esc(a.profile.division || 'No division')}</small></span>
+          <span class="rank-name">${esc(personLabel(a.profile))}<small>${esc(categoryLabel(a.profile.role))} · ${esc(a.profile.division || 'No group')}</small></span>
           <span class="bar-track"><span class="bar-fill" style="width:${(a.overall / 5) * 100}%;background:${a.maturity.color}"></span>
-            <i class="bar-dot" style="left:${(deptAvg.overall / 5) * 100}%" title="Department average"></i></span>
+            <i class="bar-dot" style="left:${(deptAvg.overall / 5) * 100}%" title="Division average"></i></span>
           <span class="rank-score">${fmt(a.overall)}</span>
           ${levelDot(a.maturity)}
         </li>`).join('')}
       </ul>
-      <div class="bars-legend"><span><i class="lg-dot"></i> Department average (${fmt(deptAvg.overall)})</span></div>
+      <div class="bars-legend"><span><i class="lg-dot"></i> Division average (${fmt(deptAvg.overall)})</span></div>
     </div>
 
     ${commentsCard(mine)}
@@ -1294,7 +1295,7 @@ function heatCard(title, firstCol, avgLabel, avg, rows, linkFor = null) {
       <div class="card-head">
         <div>
           <h3>${title}</h3>
-          <p class="muted small">Average score per area. Darker means more mature.${linkFor ? ' Select a department to open it.' : ''}</p>
+          <p class="muted small">Average score per area. Darker means more mature.${linkFor ? ' Select a division to open it.' : ''}</p>
         </div>
         <div class="heat-legend">
           <span>1</span>${[1, 2, 3, 4, 5].map(n => `<i style="background:${heatColor(n).bg}"></i>`).join('')}<span>5</span>

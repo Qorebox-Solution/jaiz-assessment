@@ -14,8 +14,8 @@ The user has completed a digital and AI maturity self-assessment. Here are their
 Profile:
 - Role: ${personLabel(profile)}
 - Category: ${categoryLabel(profile.role)}
-- Department: ${profile.department || 'Not specified (organisation-wide)'}
-- Division: ${profile.division || 'Not specified'}
+- Division: ${profile.department || 'Not specified (organisation-wide)'}
+- Group: ${profile.division || 'Not specified'}
 
 Overall Maturity Score: ${overall}/5 (${maturityLabel})
 
@@ -28,7 +28,7 @@ Areas Needing Focus: ${bottomAreas.map(a => `${a.name} (${a.score}/5)`).join(', 
 Guidance:
 - Be practical and actionable, and assume realistic budget and resource constraints
 - Take account of the regulatory and compliance obligations typical of financial services
-- Tailor recommendations to the user's role, department and division
+- Tailor recommendations to the user's role, division and group
 - Reference widely recognised industry benchmarks and frameworks where useful`;
 }
 
@@ -44,7 +44,7 @@ Provide three specific, high-impact recommendations based on the lowest-scoring 
 A phased action plan (Month 1, Month 2, Month 3) with concrete steps.
 
 ## AI Use Cases for ${profile.department || 'the Organisation'}
-Specific AI and machine learning use cases relevant to this department that could improve their maturity score.
+Specific AI and machine learning use cases relevant to this division that could improve their maturity score.
 
 ## Quick Wins
 3-5 things that can be implemented this quarter with minimal investment.
