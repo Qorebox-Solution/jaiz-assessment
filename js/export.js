@@ -110,6 +110,24 @@ async function downloadPDF(profile, areaScores, overall, maturityLabel, aiReport
     y += 4;
   });
 
+  // Additional comments
+  const comments = (localStorage.getItem('jaiz_comments') || '').trim();
+  if (comments) {
+    checkNewPage(30);
+    doc.setFontSize(14);
+    doc.setFont(undefined, 'bold');
+    doc.text('Additional Comments', margin, y);
+    y += 8;
+    doc.setFontSize(9);
+    doc.setFont(undefined, 'normal');
+    doc.splitTextToSize(comments, contentWidth).forEach(line => {
+      checkNewPage(5);
+      doc.text(line, margin, y);
+      y += 4;
+    });
+    y += 8;
+  }
+
   // AI Report
   if (aiReport) {
     checkNewPage(30);
@@ -174,6 +192,11 @@ function downloadCSV(profile, areaScores) {
     });
   });
 
+  const comments = (localStorage.getItem('jaiz_comments') || '').trim();
+  if (comments) {
+    csv += `\nAdditional Comments\n"${comments.replace(/"/g, '""')}"\n`;
+  }
+
   const blob = new Blob([csv], { type: 'text/csv' });
   const link = document.createElement('a');
   link.download = `maturity-${profile.department.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.csv`;
@@ -203,6 +226,9 @@ function copySummary(profile, areaScores, overall, maturityLabel) {
     bottomAreas.forEach(a => { text += `  • ${a.name}: ${a.score}/5\n`; });
   }
 
+  const comments = (localStorage.getItem('jaiz_comments') || '').trim();
+  if (comments) text += `\nComments:\n${comments}\n`;
+
   navigator.clipboard.writeText(text);
   return text;
 }
@@ -213,6 +239,7 @@ function saveAnswers() {
     timestamp: new Date().toISOString(),
     profile: JSON.parse(localStorage.getItem('jaiz_profile') || '{}'),
     answers: JSON.parse(localStorage.getItem('jaiz_answers') || '{}'),
+    comments: localStorage.getItem('jaiz_comments') || '',
     aiReport: localStorage.getItem('jaiz_ai_report') || null
   };
 
@@ -233,6 +260,8 @@ function loadAnswers(file) {
         if (data.profile) localStorage.setItem('jaiz_profile', JSON.stringify(data.profile));
         if (data.answers) localStorage.setItem('jaiz_answers', JSON.stringify(data.answers));
         if (data.aiReport) localStorage.setItem('jaiz_ai_report', data.aiReport);
+        if (data.comments) localStorage.setItem('jaiz_comments', data.comments);
+        else localStorage.removeItem('jaiz_comments');
         resolve(data);
       } catch (err) {
         reject(new Error('Invalid file format'));
@@ -248,6 +277,8 @@ function clearEverything() {
   localStorage.removeItem('jaiz_answers');
   localStorage.removeItem('jaiz_ai_report');
   localStorage.removeItem('jaiz_api_key');
+  localStorage.removeItem('jaiz_comments');
+  localStorage.removeItem('jaiz_submitted_id');
 }
 
 export { downloadPDF, downloadPNG, downloadCSV, copySummary, saveAnswers, loadAnswers, clearEverything };

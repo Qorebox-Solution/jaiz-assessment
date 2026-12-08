@@ -11,6 +11,8 @@ import { icon, areaIcon } from './icons.js';
    ───────────────────────────────────────────── */
 const TOTAL_QUESTIONS = AREAS.reduce((n, a) => n + a.questions.length, 0);
 const LEVEL_NAMES = MATURITY_LABELS.map(l => l.label);
+const FINISH = AREAS.length;      // cursor.area === FINISH is the closing comments step
+const COMMENTS_MAX = 4000;
 const SHORT_NAMES = {
   'digital-strategy': 'Strategy', 'data-analytics': 'Data', 'customer-experience': 'Customer',
   'process-automation': 'Automation', 'ai-ml': 'AI & ML', 'cybersecurity': 'Cyber',
@@ -36,6 +38,7 @@ const store = {
 const state = {
   answers: {},
   profile: {},
+  comments: '',
   aiReport: null,
   apiKey: '',
   cursor: { area: 0, q: 0 },
@@ -48,6 +51,7 @@ function loadState() {
   state.answers = store.get('jaiz_answers', {});
   state.profile = store.get('jaiz_profile', {});
   if (LEGACY_ROLES[state.profile.role]) state.profile.role = LEGACY_ROLES[state.profile.role];
+  state.comments = store.raw('jaiz_comments') || '';
   state.aiReport = store.raw('jaiz_ai_report') || null;
   state.apiKey = store.raw('jaiz_api_key') || '';
   state.cursor = firstUnanswered();
@@ -55,6 +59,10 @@ function loadState() {
 
 const answeredCount = () => Object.keys(state.answers).filter(k => state.answers[k] !== undefined).length;
 const hasProfile = () => !!state.profile.name;
+// Company view is limited to the Managing Director (UI-only: there is no login, so this is not real access control)
+const isMD = () => state.profile.role === 'MD';
+// EDs and Heads of Department see their own department; the MD sees every department
+const canSeeDepartment = () => isMD() || ['ED', 'HOD (Department)'].includes(state.profile.role);
 
 function firstUnanswered() {
   for (let a = 0; a < AREAS.length; a++) {
@@ -139,7 +147,8 @@ function render() {
     case 'setup': renderSetup(view); break;
     case 'assess':
       if (!hasProfile()) return go('/setup');
-      if (route.args.length === 2) {
+      if (route.args[0] === 'finish') state.cursor = { area: FINISH, q: 0 };
+      else if (route.args.length === 2) {
         const a = +route.args[0] - 1, q = +route.args[1] - 1;
         if (AREAS[a]?.questions[q]) state.cursor = { area: a, q };
       }
@@ -149,7 +158,11 @@ function render() {
       state.reportTab = ['overview', 'adviser', 'answers'].includes(route.args[0]) ? route.args[0] : 'overview';
       renderReport(view);
       break;
-    case 'company': renderCompany(view); break;
+    case 'company': isMD() ? renderCompany(view) : renderRestricted(view, 'company'); break;
+    case 'department':
+      if (canSeeDepartment() && state.profile.department) renderDepartment(view, decodeURIComponent(route.args[0] || ''));
+      else renderRestricted(view, 'department');
+      break;
     default: renderHome(view);
   }
   updateAppbar(route.name);
@@ -171,7 +184,16 @@ function updateAppbar(routeName) {
     const idx = { setup: 1, assess: 2, report: 3 }[s];
     num.innerHTML = el.classList.contains('done') ? icon('check', 12) : idx;
   });
-  $('#link-company').classList.toggle('active', routeName === 'company');
+  const link = $('#link-company');
+  if (isMD()) {
+    link.href = '#/company';
+    link.innerHTML = `${icon('building', 16)}<span>Company view</span>`;
+  } else {
+    link.href = '#/department';
+    link.innerHTML = `${icon('users', 16)}<span>Department view</span>`;
+  }
+  link.classList.toggle('active', routeName === 'company' || routeName === 'department');
+  link.classList.toggle('hidden', !canSeeDepartment());
 }
 
 /* ─────────────────────────────────────────────
@@ -289,7 +311,7 @@ function previewCard() {
   <div class="preview-card">
     <div class="preview-head">
       <span class="chip">Sample report</span>
-      <span class="muted small">Information Technology</span>
+      <span class="muted small">Technology</span>
     </div>
     <div class="preview-score">
       <span class="preview-num">3.4</span><span class="preview-of">/5</span>
@@ -408,16 +430,58 @@ function stopAssessKeys() {
 
 function renderAssess(view) {
   const { area: ai, q: qi } = state.cursor;
-  const area = AREAS[ai];
-  const q = area.questions[qi];
-  const current = state.answers[q.id];
-  const total = answeredCount();
-  const isLast = ai === AREAS.length - 1 && qi === area.questions.length - 1;
+  const finishing = ai === FINISH;
 
-  history.replaceState(null, '', `#/assess/${ai + 1}/${qi + 1}`);
+  history.replaceState(null, '', finishing ? '#/assess/finish' : `#/assess/${ai + 1}/${qi + 1}`);
 
   view.innerHTML = `
   <div class="assess">
+    ${railHTML(ai, qi)}
+    <section class="stage">${finishing ? finishStage() : questionStage(ai, qi)}</section>
+  </div>`;
+
+  // Rail navigation
+  $$('[data-area]', view).forEach(b => b.addEventListener('click', () => {
+    const idx = +b.dataset.area;
+    const firstOpen = AREAS[idx].questions.findIndex(x => state.answers[x.id] === undefined);
+    moveTo(idx, firstOpen === -1 ? 0 : firstOpen);
+  }));
+  $$('.rail-qs button', view).forEach(b => b.addEventListener('click', () => moveTo(ai, +b.dataset.q)));
+  $('[data-finish]', view)?.addEventListener('click', () => moveTo(FINISH, 0));
+
+  $('#btn-prev', view)?.addEventListener('click', () => step(-1));
+  $('#btn-next', view)?.addEventListener('click', () => step(1));
+
+  if (finishing) {
+    const box = $('#comments', view), count = $('#comments-count', view), saved = $('#comments-saved', view);
+    box.addEventListener('input', () => {
+      state.comments = box.value;
+      if (box.value.trim()) localStorage.setItem('jaiz_comments', box.value);
+      else localStorage.removeItem('jaiz_comments');
+      count.textContent = `${box.value.length} / ${COMMENTS_MAX}`;
+      saved.textContent = 'Saved';
+      clearTimeout(box._t);
+      box._t = setTimeout(() => { saved.textContent = 'Saved automatically'; }, 1200);
+      $('.rail-finish')?.classList.toggle('done', !!box.value.trim());
+    });
+  } else {
+    $$('.rung, .unsure', view).forEach(b => b.addEventListener('click', () => answer(b.dataset.val)));
+  }
+
+  assessKeyHandler = (e) => {
+    if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!finishing && /^[1-5]$/.test(e.key)) { e.preventDefault(); answer(e.key); }
+    else if (!finishing && e.key === '0') { e.preventDefault(); answer('unsure'); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  };
+  document.addEventListener('keydown', assessKeyHandler);
+}
+
+function railHTML(ai, qi) {
+  const total = answeredCount();
+  const hasComments = !!(state.comments || '').trim();
+  return `
     <aside class="rail">
       <div class="rail-card">
         <div class="rail-who">
@@ -450,12 +514,24 @@ function renderAssess(view) {
             </div>` : ''}
           </li>`;
         }).join('')}
+        <li class="rail-area rail-finish ${ai === FINISH ? 'current' : ''} ${hasComments ? 'done' : ''}">
+          <button data-finish>
+            <span class="rail-icon">${icon('message', 15)}</span>
+            <span class="rail-label">Final comments</span>
+            <span class="rail-count">Optional</span>
+          </button>
+        </li>
       </ol>
 
       <a href="#/report" class="btn btn-outline btn-block">${icon('chart', 16)} ${total >= TOTAL_QUESTIONS ? 'View your report' : 'Preview report so far'}</a>
-    </aside>
+    </aside>`;
+}
 
-    <section class="stage">
+function questionStage(ai, qi) {
+  const area = AREAS[ai];
+  const q = area.questions[qi];
+  const current = state.answers[q.id];
+  return `
       <div class="stage-inner fade-in" id="stage">
         <div class="stage-meta">
           <span class="stage-area">${areaIcon(area.id, 16)} Area ${ai + 1} of ${AREAS.length} · ${area.name}</span>
@@ -488,35 +564,43 @@ function renderAssess(view) {
         <div class="stage-nav">
           <button class="btn btn-text" id="btn-prev" ${ai === 0 && qi === 0 ? 'disabled' : ''}>${icon('arrowLeft', 16)} Previous</button>
           <span class="kbd-hint">${icon('keyboard', 15)} Press <kbd>1</kbd>–<kbd>5</kbd> to answer, <kbd>←</kbd> <kbd>→</kbd> to move</span>
-          ${isLast
-            ? `<a class="btn btn-primary" href="#/report">See your report ${icon('arrowRight', 16)}</a>`
-            : `<button class="btn ${current !== undefined ? 'btn-primary' : 'btn-outline'}" id="btn-next">${current !== undefined ? 'Next' : 'Skip for now'} ${icon('arrowRight', 16)}</button>`}
+          <button class="btn ${current !== undefined ? 'btn-primary' : 'btn-outline'}" id="btn-next">${current !== undefined ? 'Next' : 'Skip for now'} ${icon('arrowRight', 16)}</button>
         </div>
-      </div>
-    </section>
-  </div>`;
+      </div>`;
+}
 
-  // Rail navigation
-  $$('.rail-area > button', view).forEach(b => b.addEventListener('click', () => {
-    const idx = +b.dataset.area;
-    const firstOpen = AREAS[idx].questions.findIndex(x => state.answers[x.id] === undefined);
-    moveTo(idx, firstOpen === -1 ? 0 : firstOpen);
-  }));
-  $$('.rail-qs button', view).forEach(b => b.addEventListener('click', () => moveTo(ai, +b.dataset.q)));
+function finishStage() {
+  const missing = TOTAL_QUESTIONS - answeredCount();
+  const value = state.comments || '';
+  return `
+      <div class="stage-inner fade-in" id="stage">
+        <div class="stage-meta">
+          <span class="stage-area">${icon('message', 16)} Final step · Optional</span>
+        </div>
 
-  // Answers
-  $$('.rung, .unsure', view).forEach(b => b.addEventListener('click', () => answer(b.dataset.val)));
-  $('#btn-prev', view)?.addEventListener('click', () => step(-1));
-  $('#btn-next', view)?.addEventListener('click', () => step(1));
+        <div class="q-count">Almost done</div>
+        <h1 class="q-text">Anything else you'd like to add?</h1>
+        <p class="q-hint">Add context behind your answers, challenges your team faces, or ideas for improvement. This is optional, so leave it blank if you have nothing to add.</p>
 
-  assessKeyHandler = (e) => {
-    if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (/^[1-5]$/.test(e.key)) { e.preventDefault(); answer(e.key); }
-    else if (e.key === '0') { e.preventDefault(); answer('unsure'); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-  };
-  document.addEventListener('keydown', assessKeyHandler);
+        ${missing > 0 ? `
+        <div class="notice notice-stage">
+          ${icon('help', 18)}
+          <span>You've left <strong>${missing}</strong> question${missing === 1 ? '' : 's'} unanswered. You can still see your report, but unanswered questions don't count towards your score.</span>
+          <button class="btn btn-sm btn-outline" data-area="${firstUnanswered().area}">Answer them ${icon('arrowRight', 14)}</button>
+        </div>` : ''}
+
+        <label class="sr-only" for="comments">Additional comments</label>
+        <textarea id="comments" class="comments-box" rows="8" maxlength="${COMMENTS_MAX}" placeholder="For example: we still reconcile most transactions manually because…">${esc(value)}</textarea>
+        <div class="comments-meta">
+          <span class="muted small" id="comments-saved">Saved automatically</span>
+          <span class="muted small" id="comments-count">${value.length} / ${COMMENTS_MAX}</span>
+        </div>
+
+        <div class="stage-nav">
+          <button class="btn btn-text" id="btn-prev">${icon('arrowLeft', 16)} Previous</button>
+          <a class="btn btn-primary" href="#/report">See your report ${icon('arrowRight', 16)}</a>
+        </div>
+      </div>`;
 }
 
 function moveTo(area, q) {
@@ -528,11 +612,16 @@ function moveTo(area, q) {
 
 function step(dir) {
   let { area, q } = state.cursor;
+  if (area === FINISH) {
+    if (dir < 0) moveTo(FINISH - 1, AREAS[FINISH - 1].questions.length - 1);
+    else go('/report');
+    return;
+  }
   q += dir;
   if (q < 0) { area -= 1; if (area < 0) return; q = AREAS[area].questions.length - 1; }
   if (q >= AREAS[area].questions.length) {
     area += 1; q = 0;
-    if (area >= AREAS.length) return go('/report');
+    if (area >= AREAS.length) return moveTo(FINISH, 0);
   }
   moveTo(area, q);
 }
@@ -543,18 +632,15 @@ function answer(raw) {
   state.answers[qid] = raw === 'unsure' ? 'unsure' : parseInt(raw, 10);
   store.set('jaiz_answers', state.answers);
 
-  // Show the selection, then auto-advance
+  // Show the selection, then auto-advance (after the last question this opens the comments step)
   $$('.rung, .unsure').forEach(b => {
     const on = b.dataset.val === String(raw);
     b.classList.toggle('selected', on);
     b.setAttribute('aria-checked', on);
   });
   clearTimeout(answer._t);
-  const isLast = area === AREAS.length - 1 && q === AREAS[area].questions.length - 1;
   answer._t = setTimeout(() => {
-    if (parseRoute().name !== 'assess') return;
-    if (isLast) { renderAssess($('#view')); updateAppbar('assess'); }
-    else step(1);
+    if (parseRoute().name === 'assess') step(1);
   }, 260);
 }
 
@@ -594,13 +680,13 @@ function renderReport(view) {
           <div class="menu">
             <button class="btn btn-ghost-light" id="btn-export" aria-haspopup="true">${icon('download', 16)} Export</button>
             <div class="menu-pop right hidden" id="export-pop" role="menu">
-              <button role="menuitem" data-export="pdf">${icon('file', 16)} PDF report <small>Scores, chart, answers, AI report</small></button>
+              <button role="menuitem" data-export="pdf">${icon('file', 16)} PDF report <small>Scores, chart, answers, comments, AI report</small></button>
               <button role="menuitem" data-export="png">${icon('image', 16)} Radar chart (PNG) <small>For slides</small></button>
               <button role="menuitem" data-export="csv">${icon('table', 16)} Spreadsheet (CSV) <small>Scores and answers</small></button>
               <button role="menuitem" data-export="copy">${icon('copy', 16)} Copy summary <small>For email or chat</small></button>
             </div>
           </div>
-          <button class="btn btn-accent" id="btn-submit">${icon('building', 16)} Add to company view</button>
+          <button class="btn btn-accent" id="btn-submit">${icon('upload', 16)} ${submittedEntry() ? 'Update submission' : 'Submit assessment'}</button>
         </div>
       </div>
 
@@ -735,8 +821,13 @@ function bindOverview(areaScores, company) {
 }
 
 function answersPanel() {
+  const comments = (state.comments || '').trim();
   return `
   <div class="answers">
+    <section class="card answers-area">
+      <div class="card-head"><h3>${icon('message', 18)} Your comments</h3><a href="#/assess/finish" class="answers-edit">${icon('edit', 14)} ${comments ? 'Edit' : 'Add comments'}</a></div>
+      ${comments ? `<p class="comments-text">${esc(comments)}</p>` : `<p class="muted small">No additional comments. This is optional.</p>`}
+    </section>
     ${AREAS.map((a, ai) => `
       <section class="card answers-area">
         <div class="card-head"><h3>${areaIcon(a.id, 18)} ${a.name}</h3></div>
@@ -778,13 +869,29 @@ function bindReportActions() {
   $('#btn-submit').addEventListener('click', submitAssessment);
 }
 
+function submittedEntry() {
+  const id = store.get('jaiz_submitted_id', null);
+  return id ? store.get('jaiz_all_assessments', []).find(a => a.id === id) || null : null;
+}
+
 function submitAssessment() {
   if (answeredCount() === 0) return toast('Answer some questions first');
   const all = store.get('jaiz_all_assessments', []);
-  all.push({ id: Date.now(), timestamp: new Date().toISOString(), profile: { ...state.profile }, answers: { ...state.answers } });
+  const entry = {
+    id: store.get('jaiz_submitted_id', null) || Date.now(),
+    timestamp: new Date().toISOString(),
+    profile: { ...state.profile },
+    answers: { ...state.answers },
+    comments: (state.comments || '').trim()
+  };
+  const idx = all.findIndex(a => a.id === entry.id);
+  if (idx >= 0) all[idx] = entry; else all.push(entry);
   store.set('jaiz_all_assessments', all);
-  toast(`Added to company view · ${all.length} assessment${all.length === 1 ? '' : 's'} recorded`);
-  if (parseRoute().name === 'company') render();
+  store.set('jaiz_submitted_id', entry.id);
+  toast(idx >= 0 ? 'Submission updated' : 'Assessment submitted');
+  const btn = $('#btn-submit');
+  if (btn) btn.innerHTML = `${icon('upload', 16)} Update submission`;
+  if (['company', 'department'].includes(parseRoute().name)) render();
 }
 
 /* ─────────────────────────────────────────────
@@ -940,7 +1047,7 @@ function renderCompany(view) {
         <p class="lede-dark">Combined results from every assessment submitted in this browser, grouped by department.</p>
       </div>
       <div class="page-head-actions">
-        ${answeredCount() ? `<button class="btn btn-primary" id="btn-submit-company">${icon('upload', 16)} Add my assessment</button>` : ''}
+        ${answeredCount() ? `<button class="btn btn-primary" id="btn-submit-company">${icon('upload', 16)} ${submittedEntry() ? 'Update my submission' : 'Submit my assessment'}</button>` : ''}
         ${data.all.length ? `<button class="btn btn-text danger" id="btn-clear-company">${icon('trash', 15)} Clear company data</button>` : ''}
       </div>
     </div>
@@ -992,44 +1099,7 @@ function renderCompany(view) {
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head">
-        <div>
-          <h3>Heatmap by department</h3>
-          <p class="muted small">Average score per area. Darker means more mature.</p>
-        </div>
-        <div class="heat-legend">
-          <span>1</span>${[1, 2, 3, 4, 5].map(n => `<i style="background:${heatColor(n).bg}"></i>`).join('')}<span>5</span>
-        </div>
-      </div>
-      <div class="heat-scroll">
-        <table class="heat">
-          <thead>
-            <tr>
-              <th class="heat-dept">Department</th>
-              <th class="heat-n">n</th>
-              ${AREAS.map(a => `<th title="${a.name}"><span class="heat-col">${areaIcon(a.id, 15)}<span>${SHORT_NAMES[a.id]}</span></span></th>`).join('')}
-              <th class="heat-overall">Overall</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr class="heat-company">
-              <td class="heat-dept">Company average</td>
-              <td class="heat-n">${company.totalRespondents}</td>
-              ${company.areaScores.map(a => heatCell(a.score)).join('')}
-              ${heatCell(company.overall, true)}
-            </tr>
-            ${depts.map(d => `
-            <tr>
-              <td class="heat-dept">${esc(d.name)}</td>
-              <td class="heat-n">${d.respondents}</td>
-              ${d.areaScores.map(a => heatCell(a.score)).join('')}
-              ${heatCell(d.overall, true)}
-            </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    ${heatCard('Heatmap by department', 'Department', 'Company average', company, depts, d => '#/department/' + encodeURIComponent(d.name))}
 
     <div class="card">
       <div class="card-head"><h3>Department ranking</h3><span class="muted small">Overall score</span></div>
@@ -1046,14 +1116,212 @@ function renderCompany(view) {
       </ul>
       <div class="bars-legend"><span><i class="lg-dot"></i> Company average (${fmt(company.overall)})</span></div>
     </div>
+
+    ${commentsCard(data.all)}
   </div>`;
   bindCompany();
+}
+
+function commentsCard(all) {
+  const withComments = all.filter(a => (a.comments || '').trim()).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  return `
+    <div class="card">
+      <div class="card-head">
+        <h3>${icon('message', 18)} Comments from respondents</h3>
+        <span class="muted small">${withComments.length} of ${all.length} added comments</span>
+      </div>
+      ${withComments.length ? `<ul class="comment-list">${withComments.map(a => `
+        <li>
+          <div class="comment-who"><strong>${esc(a.profile.name)}</strong> · ${esc(a.profile.role)} · ${esc(a.profile.department)}${a.profile.division ? ` / ${esc(a.profile.division)}` : ''}
+            <span class="muted small">${new Date(a.timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+          <p class="comments-text">${esc(a.comments)}</p>
+        </li>`).join('')}</ul>` : `<p class="muted small">No one has added comments yet.</p>`}
+    </div>`;
+}
+
+function renderRestricted(view, kind) {
+  const copy = kind === 'department'
+    ? ['Department view is for EDs and Heads of Department', 'Combined results for a department are available to its ED and Head of Department, and to the MD. Your own report is available to you at any time.']
+    : ['Company view is for the Managing Director', 'Combined results across departments are only available to the MD. Your own report is available to you at any time.'];
+  view.innerHTML = `
+  <section class="wrap narrow empty">
+    <div class="empty-icon">${icon('lock', 28)}</div>
+    <h1 class="h1">${copy[0]}</h1>
+    <p class="lede-dark">${copy[1]}</p>
+    <div class="hero-actions center">
+      <a href="#/report" class="btn btn-primary">View your report ${icon('arrowRight', 16)}</a>
+      <a href="#/" class="btn btn-outline">Back to home</a>
+    </div>
+  </section>`;
+}
+
+/* ─────────────────────────────────────────────
+   Department view (ED and HOD (Department): own department; MD: any)
+   ───────────────────────────────────────────── */
+function renderDepartment(view, requested) {
+  // EDs and HODs are locked to their own department; the MD can open any department.
+  const dept = isMD() && requested && DIVISIONS_BY_DEPT[requested] ? requested : state.profile.department;
+  const all = store.get('jaiz_all_assessments', []);
+  const mine = all.filter(a => a.profile.department === dept);
+  const mySub = submittedEntry();
+
+  const head = `
+  <section class="page-head">
+    <div class="wrap page-head-inner">
+      <div>
+        ${isMD() ? `<a href="#/company" class="back-link">${icon('arrowLeft', 16)} Company view</a>` : ''}
+        <div class="eyebrow">Department view</div>
+        <h1 class="h1">${esc(dept)}</h1>
+        <p class="lede-dark">Combined results from assessments submitted by staff in this department.</p>
+      </div>
+      <div class="page-head-actions">
+        ${answeredCount() && state.profile.department === dept
+          ? `<button class="btn btn-primary" id="btn-submit-dept">${icon('upload', 16)} ${mySub ? 'Update my submission' : 'Submit my assessment'}</button>` : ''}
+      </div>
+    </div>
+  </section>`;
+
+  if (!mine.length) {
+    view.innerHTML = head + `
+    <section class="wrap narrow empty">
+      <div class="empty-icon">${icon('users', 28)}</div>
+      <h2 class="h2">No assessments submitted yet</h2>
+      <p class="lede-dark">When staff in ${esc(dept)} submit their assessments, the department score, a breakdown by division and their comments will appear here.</p>
+    </section>`;
+    $('#btn-submit-dept')?.addEventListener('click', submitAssessment);
+    return;
+  }
+
+  // Treat each division as a group, so the aggregate's "company" row is the department average.
+  const byDivision = aggregateAssessments(mine.map(a => ({ ...a, profile: { ...a.profile, department: a.profile.division || 'Unspecified' } })));
+  const deptAvg = byDivision.company;
+  const divisions = [...byDivision.departments].sort((a, b) => b.overall - a.overall);
+  const areaScores = deptAvg.areaScores.map(a => ({ ...a, maturity: getMaturityLabel(a.score) }));
+  const scored = areaScores.filter(a => a.score > 0);
+  const best = [...scored].sort((a, b) => b.score - a.score)[0];
+  const worst = [...scored].sort((a, b) => a.score - b.score)[0];
+  const people = mine.map(a => {
+    const overall = calculateOverallScore(calculateAreaScores(a.answers));
+    return { ...a, overall, maturity: getMaturityLabel(overall) };
+  }).sort((a, b) => b.overall - a.overall);
+
+  view.innerHTML = head + `
+  <div class="wrap company">
+    <div class="kpis">
+      <div class="kpi kpi-hero">
+        <div class="kpi-label">Department score</div>
+        <div class="kpi-value">${fmt(deptAvg.overall)}<small>/5</small></div>
+        ${levelDot(deptAvg.maturity)}
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Respondents</div>
+        <div class="kpi-value">${mine.length}</div>
+        <div class="muted small">across ${divisions.length} division${divisions.length === 1 ? '' : 's'}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Strongest area</div>
+        <div class="kpi-area">${best ? areaIcon(best.id, 18) + ' ' + best.name : '—'}</div>
+        <div class="muted small">${best ? fmt(best.score) + ' average' : ''}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Biggest gap</div>
+        <div class="kpi-area">${worst ? areaIcon(worst.id, 18) + ' ' + worst.name : '—'}</div>
+        <div class="muted small">${worst ? fmt(worst.score) + ' average' : ''}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Scores by area</h3>
+        <span class="muted small">Department average, ranked</span>
+      </div>
+      ${areaBarsSorted(areaScores)}
+    </div>
+
+    ${heatCard('Heatmap by division', 'Division', 'Department average', deptAvg, divisions)}
+
+    <div class="card">
+      <div class="card-head"><h3>Respondents</h3><span class="muted small">Overall score per person</span></div>
+      <ul class="rank">
+        ${people.map((a, i) => `
+        <li>
+          <span class="rank-pos">${i + 1}</span>
+          <span class="rank-name">${esc(a.profile.name)}<small>${esc(a.profile.role)} · ${esc(a.profile.division || 'No division')}</small></span>
+          <span class="bar-track"><span class="bar-fill" style="width:${(a.overall / 5) * 100}%;background:${a.maturity.color}"></span>
+            <i class="bar-dot" style="left:${(deptAvg.overall / 5) * 100}%" title="Department average"></i></span>
+          <span class="rank-score">${fmt(a.overall)}</span>
+          ${levelDot(a.maturity)}
+        </li>`).join('')}
+      </ul>
+      <div class="bars-legend"><span><i class="lg-dot"></i> Department average (${fmt(deptAvg.overall)})</span></div>
+    </div>
+
+    ${commentsCard(mine)}
+  </div>`;
+  $('#btn-submit-dept')?.addEventListener('click', submitAssessment);
+}
+
+function areaBarsSorted(areaScores) {
+  const keep = state.sortByScore;
+  state.sortByScore = true;
+  const html = areaBars(areaScores, {});
+  state.sortByScore = keep;
+  return html;
+}
+
+// Heatmap card shared by the company view (rows = departments) and department view (rows = divisions).
+function heatCard(title, firstCol, avgLabel, avg, rows, linkFor = null) {
+  return `
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3>${title}</h3>
+          <p class="muted small">Average score per area. Darker means more mature.${linkFor ? ' Select a department to open it.' : ''}</p>
+        </div>
+        <div class="heat-legend">
+          <span>1</span>${[1, 2, 3, 4, 5].map(n => `<i style="background:${heatColor(n).bg}"></i>`).join('')}<span>5</span>
+        </div>
+      </div>
+      <div class="heat-scroll">
+        <table class="heat">
+          <thead>
+            <tr>
+              <th class="heat-dept">${firstCol}</th>
+              <th class="heat-n">n</th>
+              ${AREAS.map(a => `<th title="${a.name}"><span class="heat-col">${areaIcon(a.id, 15)}<span>${SHORT_NAMES[a.id]}</span></span></th>`).join('')}
+              <th class="heat-overall">Overall</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="heat-company">
+              <td class="heat-dept">${avgLabel}</td>
+              <td class="heat-n">${avg.totalRespondents}</td>
+              ${avg.areaScores.map(a => heatCell(a.score)).join('')}
+              ${heatCell(avg.overall, true)}
+            </tr>
+            ${rows.map(d => `
+            <tr>
+              <td class="heat-dept">${linkFor ? `<a href="${linkFor(d)}" class="heat-link">${esc(d.name)}</a>` : esc(d.name)}</td>
+              <td class="heat-n">${d.respondents}</td>
+              ${d.areaScores.map(a => heatCell(a.score)).join('')}
+              ${heatCell(d.overall, true)}
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
 }
 
 function heatCell(score, strong = false) {
   const c = heatColor(score);
   return `<td class="heat-cell ${strong ? 'strong' : ''}" style="background:${c.bg};color:${c.fg}">${fmt(score)}</td>`;
 }
+
+const DEMO_COMMENTS = [
+  'Most of our reporting is still assembled manually in spreadsheets each month. A shared data platform would save the team days.',
+  'Staff are keen to use AI tools but we have no approved tools or guidance yet.',
+  'Branch systems are stable, but integration with the core banking system is slow to change.'
+];
 
 function bindCompany() {
   $('#btn-submit-company')?.addEventListener('click', submitAssessment);
@@ -1075,7 +1343,8 @@ function bindCompany() {
           answers[q.id] = Math.max(1, Math.min(5, Math.round(v)));
         }));
         all.push({ id: Date.now() + di * 10 + r, timestamp: new Date().toISOString(),
-          profile: { name: `Demo respondent ${r + 1}`, role: 'Other', department: dept, division: DIVISIONS_BY_DEPT[dept][0] }, answers });
+          profile: { name: `Demo respondent ${r + 1}`, role: 'Other', department: dept, division: DIVISIONS_BY_DEPT[dept][r % DIVISIONS_BY_DEPT[dept].length] }, answers,
+          comments: r === 0 && di % 3 === 0 ? DEMO_COMMENTS[(di / 3) % DEMO_COMMENTS.length] : '' });
       }
     });
     store.set('jaiz_all_assessments', all);
@@ -1087,7 +1356,6 @@ function bindCompany() {
    Global chrome: app bar menu, sample data, load/clear
    ───────────────────────────────────────────── */
 function setupChrome() {
-  $('#link-company').innerHTML = `${icon('building', 16)}<span>Company view</span>`;
   $('#btn-menu').innerHTML = icon('more', 18);
   const labels = {
     save: `${icon('save', 16)} Save answers to file`,
@@ -1143,7 +1411,7 @@ function setupChrome() {
 }
 
 function loadSample() {
-  state.profile = { name: 'Sample User', role: 'HOD (Department)', department: 'Information Technology', division: 'Application Development' };
+  state.profile = { name: 'Sample User', role: 'HOD (Department)', department: 'Technology', division: 'IT Application Management' };
   store.set('jaiz_profile', state.profile);
   const answers = {};
   AREAS.forEach(a => a.questions.forEach(q => { answers[q.id] = Math.floor(Math.random() * 3) + 2; }));
