@@ -40,8 +40,8 @@ async function downloadPDF(profile, areaScores, overall, maturityLabel, aiReport
   doc.setFont(undefined, 'normal');
   doc.text(`Name: ${profile.name}`, margin, y); y += 6;
   doc.text(`Role: ${profile.role}`, margin, y); y += 6;
-  doc.text(`Department: ${profile.department}`, margin, y); y += 6;
-  doc.text(`Division: ${profile.division}`, margin, y); y += 12;
+  doc.text(`Department: ${profile.department || 'Not specified'}`, margin, y); y += 6;
+  doc.text(`Division: ${profile.division || 'Not specified'}`, margin, y); y += 12;
 
   // Overall score
   doc.setFontSize(14);
@@ -154,7 +154,7 @@ async function downloadPDF(profile, areaScores, overall, maturityLabel, aiReport
     doc.text(`Digital & AI Maturity Assessment — Page ${i} of ${pageCount}`, margin, 290);
   }
 
-  doc.save(`maturity-${profile.department.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`);
+  doc.save(`maturity-${(profile.department || 'organisation').replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.pdf`);
 }
 
 function downloadPNG() {
@@ -173,8 +173,8 @@ function downloadCSV(profile, areaScores) {
 
   csv += `Profile,Name,${profile.name}\n`;
   csv += `Profile,Role,${profile.role}\n`;
-  csv += `Profile,Department,${profile.department}\n`;
-  csv += `Profile,Division,${profile.division}\n`;
+  csv += `Profile,Department,"${profile.department || ''}"\n`;
+  csv += `Profile,Division,"${profile.division || ''}"\n`;
   csv += `Profile,Date,${new Date().toISOString()}\n\n`;
 
   csv += 'Area,Score,Maturity Level\n';
@@ -199,7 +199,7 @@ function downloadCSV(profile, areaScores) {
 
   const blob = new Blob([csv], { type: 'text/csv' });
   const link = document.createElement('a');
-  link.download = `maturity-${profile.department.replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.csv`;
+  link.download = `maturity-${(profile.department || 'organisation').replace(/\s+/g, '-').toLowerCase()}-${Date.now()}.csv`;
   link.href = URL.createObjectURL(blob);
   link.click();
   URL.revokeObjectURL(link.href);
@@ -212,7 +212,7 @@ function copySummary(profile, areaScores, overall, maturityLabel) {
   let text = `DIGITAL & AI MATURITY ASSESSMENT\n`;
   text += `${'='.repeat(45)}\n\n`;
   text += `Assessed by: ${profile.name} (${profile.role})\n`;
-  text += `Department: ${profile.department} | Division: ${profile.division}\n`;
+  if (profile.department) text += `Department: ${profile.department}${profile.division ? ` | Division: ${profile.division}` : ''}\n`;
   text += `Date: ${new Date().toLocaleDateString('en-NG')}\n\n`;
   text += `Overall Score: ${overall}/5 (${maturityLabel})\n\n`;
 

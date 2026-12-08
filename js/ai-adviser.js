@@ -5,15 +5,15 @@ function buildSystemPrompt(profile, areaScores, overall, maturityLabel) {
   const topAreas = [...areaScores].filter(a => a.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
   const bottomAreas = [...areaScores].filter(a => a.score > 0).sort((a, b) => a.score - b.score).slice(0, 3);
 
-  return `You are a digital transformation advisor for Jaiz Bank, a non-interest (Islamic) bank in Nigeria.
+  return `You are a digital transformation advisor for a financial services organisation.
 
 The user has completed a digital and AI maturity self-assessment. Here are their results:
 
 Profile:
 - Name: ${profile.name}
 - Role: ${profile.role}
-- Department: ${profile.department}
-- Division: ${profile.division}
+- Department: ${profile.department || 'Not specified (organisation-wide)'}
+- Division: ${profile.division || 'Not specified'}
 
 Overall Maturity Score: ${overall}/5 (${maturityLabel})
 
@@ -23,12 +23,11 @@ ${areaScores.map(a => `- ${a.name}: ${a.score}/5`).join('\n')}
 Strongest Areas: ${topAreas.map(a => `${a.name} (${a.score}/5)`).join(', ')}
 Areas Needing Focus: ${bottomAreas.map(a => `${a.name} (${a.score}/5)`).join(', ')}
 
-Important context:
-- Jaiz Bank is Nigeria's first and largest non-interest (Islamic) bank
-- All recommendations must be Shariah-compliant
-- Consider the Nigerian banking regulatory environment (CBN guidelines)
-- Be practical and actionable, considering resource constraints typical of Nigerian banks
-- Reference relevant Nigerian and global Islamic banking benchmarks where useful`;
+Guidance:
+- Be practical and actionable, and assume realistic budget and resource constraints
+- Take account of the regulatory and compliance obligations typical of financial services
+- Tailor recommendations to the user's role, department and division
+- Reference widely recognised industry benchmarks and frameworks where useful`;
 }
 
 async function generateReport(apiKey, profile, areaScores, overall, maturityLabel, onChunk) {
@@ -42,7 +41,7 @@ Provide three specific, high-impact recommendations based on the lowest-scoring 
 ## 90-Day Action Plan
 A phased action plan (Month 1, Month 2, Month 3) with concrete steps.
 
-## AI Use Cases for ${profile.department}
+## AI Use Cases for ${profile.department || 'the Organisation'}
 Specific AI and machine learning use cases relevant to this department that could improve their maturity score.
 
 ## Quick Wins

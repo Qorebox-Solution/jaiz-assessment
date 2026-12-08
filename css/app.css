@@ -613,3 +613,5 @@ body[data-route="assess"] .site-footer { display: none; }
 .heat-link { color: inherit; border-bottom: 1px dashed var(--line-2); }
 .heat-link:hover { color: var(--brand); border-bottom-color: var(--brand); }
 .page-head .back-link { margin-bottom: 1rem; }
+
+.optional-tag { font-size: .6875rem; font-weight: 600; color: var(--ink-3); background: var(--sunken); padding: .1rem .45rem; border-radius: 999px; margin-left: .35rem; }

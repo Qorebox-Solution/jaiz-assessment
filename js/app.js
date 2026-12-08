@@ -29,6 +29,8 @@ const ROLES = [
 // Roles saved by earlier versions of the app
 const LEGACY_ROLES = { HOD: 'HOD (Department)', Staff: 'Other' };
 
+const roleLabel = (value) => (ROLES.find(r => r.value === value) || {}).label || value || '';
+
 const store = {
   get: (k, fallback) => { try { const v = localStorage.getItem(k); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
@@ -160,7 +162,8 @@ function render() {
       break;
     case 'company': isMD() ? renderCompany(view) : renderRestricted(view, 'company'); break;
     case 'department':
-      if (canSeeDepartment() && state.profile.department) renderDepartment(view, decodeURIComponent(route.args[0] || ''));
+      if (isMD() && !route.args[0] && !state.profile.department) return go('/company');
+      if (canSeeDepartment() && (state.profile.department || isMD())) renderDepartment(view, decodeURIComponent(route.args[0] || ''));
       else renderRestricted(view, 'department');
       break;
     default: renderHome(view);
@@ -222,7 +225,7 @@ function renderHome(view) {
         ${inProgress && total < TOTAL_QUESTIONS ? `
         <div class="resume">
           <div class="resume-bar"><span style="width:${(total / TOTAL_QUESTIONS) * 100}%"></span></div>
-          <span>${total} of ${TOTAL_QUESTIONS} answered · ${esc(state.profile.department)}</span>
+          <span>${total} of ${TOTAL_QUESTIONS} answered${state.profile.department ? ` · ${esc(state.profile.department)}` : ''}</span>
         </div>` : ''}
         <ul class="hero-facts">
           <li>${icon('clock', 16)} About 20 minutes</li>
@@ -370,15 +373,15 @@ function renderSetup(view) {
 
       <div class="field-row">
         <div class="field">
-          <label for="f-dept">Department</label>
-          <select id="f-dept" required>
+          <label for="f-dept">Department <span class="optional-tag hidden">Optional for MD</span></label>
+          <select id="f-dept">
             <option value="">Select department…</option>
             ${DEPARTMENTS.map(d => `<option ${p.department === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
           </select>
         </div>
         <div class="field">
-          <label for="f-div">Division</label>
-          <select id="f-div" required ${p.department ? '' : 'disabled'}></select>
+          <label for="f-div">Division <span class="optional-tag hidden">Optional for MD</span></label>
+          <select id="f-div" ${p.department ? '' : 'disabled'}></select>
         </div>
       </div>
 
@@ -400,6 +403,16 @@ function renderSetup(view) {
   fillDivs();
   dept.addEventListener('change', fillDivs);
 
+  // Department and division are optional when the role is MD
+  const selectedRole = () => ($('input[name="role"]:checked') || {}).value || '';
+  const syncOptional = () => {
+    const optional = selectedRole() === 'MD';
+    $$('.optional-tag').forEach(t => t.classList.toggle('hidden', !optional));
+    $('#form-error').classList.add('hidden');
+  };
+  syncOptional();
+  $$('input[name="role"]').forEach(r => r.addEventListener('change', syncOptional));
+
   $('#profile-form').addEventListener('submit', e => {
     e.preventDefault();
     const profile = {
@@ -408,7 +421,11 @@ function renderSetup(view) {
       department: dept.value,
       division: div.value
     };
-    if (!profile.name || !profile.role || !profile.department || !profile.division) {
+    const needsDept = profile.role !== 'MD';
+    if (!profile.name || !profile.role || (needsDept && (!profile.department || !profile.division))) {
+      $('#form-error').textContent = needsDept
+        ? 'Please fill in every field to continue.'
+        : 'Please enter your name to continue.';
       $('#form-error').classList.remove('hidden');
       return;
     }
@@ -488,7 +505,7 @@ function railHTML(ai, qi) {
           <div class="avatar">${esc(state.profile.name).slice(0, 1).toUpperCase()}</div>
           <div>
             <div class="rail-name">${esc(state.profile.name)}</div>
-            <div class="rail-dept">${esc(state.profile.department)}</div>
+            <div class="rail-dept">${esc(state.profile.department || roleLabel(state.profile.role))}</div>
           </div>
           <a href="#/setup" class="icon-btn sm" title="Edit details" aria-label="Edit details">${icon('edit', 15)}</a>
         </div>
@@ -674,7 +691,7 @@ function renderReport(view) {
       <div class="report-hero-top">
         <div>
           <div class="eyebrow eyebrow-accent">Digital maturity report · ${date}</div>
-          <div class="report-who">${esc(p.name || 'Anonymous')} <span>·</span> ${esc(p.role || '')} <span>·</span> ${esc(p.department || '')}${p.division ? ` <span>·</span> ${esc(p.division)}` : ''}</div>
+          <div class="report-who">${[p.name || 'Anonymous', p.role, p.department, p.division].filter(Boolean).map(esc).join(' <span>·</span> ')}</div>
         </div>
         <div class="report-actions">
           <div class="menu">
@@ -1132,7 +1149,7 @@ function commentsCard(all) {
       </div>
       ${withComments.length ? `<ul class="comment-list">${withComments.map(a => `
         <li>
-          <div class="comment-who"><strong>${esc(a.profile.name)}</strong> · ${esc(a.profile.role)} · ${esc(a.profile.department)}${a.profile.division ? ` / ${esc(a.profile.division)}` : ''}
+          <div class="comment-who"><strong>${esc(a.profile.name)}</strong> · ${esc(a.profile.role)}${a.profile.department ? ` · ${esc(a.profile.department)}` : ''}${a.profile.division ? ` / ${esc(a.profile.division)}` : ''}
             <span class="muted small">${new Date(a.timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
           <p class="comments-text">${esc(a.comments)}</p>
         </li>`).join('')}</ul>` : `<p class="muted small">No one has added comments yet.</p>`}

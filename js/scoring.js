@@ -92,7 +92,7 @@ function aggregateAssessments(assessments) {
   const departments = {};
 
   assessments.forEach(assessment => {
-    const dept = assessment.profile.department;
+    const dept = assessment.profile.department || 'Not specified';
     if (!departments[dept]) {
       departments[dept] = { name: dept, assessments: [], areaScores: {} };
     }
