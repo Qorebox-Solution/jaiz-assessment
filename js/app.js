@@ -3,7 +3,7 @@ import { MATURITY_LABELS, calculateAreaScores, calculateOverallScore, getTopArea
 import { createRadarChart, getRadarChart } from './charts.js';
 import { generateReport, askFollowUp, stopGeneration, clearConversation } from './ai-adviser.js';
 import { downloadPDF, downloadPNG, downloadCSV, copySummary, saveAnswers, loadAnswers, clearEverything } from './export.js';
-import { DEPARTMENTS, DIVISIONS_BY_DEPT } from './org.js';
+import { DEPARTMENTS, DIVISIONS_BY_DEPT, LEGACY_CATEGORIES, categoryLabel, personLabel } from './org.js';
 import { icon, areaIcon } from './icons.js';
 
 /* ─────────────────────────────────────────────
@@ -22,14 +22,11 @@ const SHORT_NAMES = {
 const ROLES = [
   { value: 'MD', code: 'MD', label: 'Managing Director' },
   { value: 'ED', code: 'ED', label: 'Executive Director' },
-  { value: 'HOD (Department)', code: 'HOD', label: 'Head of Department' },
-  { value: 'HOD (Division)', code: 'HOD', label: 'Head of Division' },
+  { value: 'HOD', code: 'HOD', label: 'Head of Division' },
+  { value: 'HOG', code: 'HOG', label: 'Head of Group' },
   { value: 'Other', code: 'Other', label: 'Any other role' }
 ];
-// Roles saved by earlier versions of the app
-const LEGACY_ROLES = { HOD: 'HOD (Department)', Staff: 'Other' };
 
-const roleLabel = (value) => (ROLES.find(r => r.value === value) || {}).label || value || '';
 
 const store = {
   get: (k, fallback) => { try { const v = localStorage.getItem(k); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
@@ -52,7 +49,12 @@ const state = {
 function loadState() {
   state.answers = store.get('jaiz_answers', {});
   state.profile = store.get('jaiz_profile', {});
-  if (LEGACY_ROLES[state.profile.role]) state.profile.role = LEGACY_ROLES[state.profile.role];
+  if (LEGACY_CATEGORIES[state.profile.role]) state.profile.role = LEGACY_CATEGORIES[state.profile.role];
+  const subs = store.get('jaiz_all_assessments', []);
+  if (subs.some(a => LEGACY_CATEGORIES[a.profile?.role])) {
+    subs.forEach(a => { if (LEGACY_CATEGORIES[a.profile?.role]) a.profile.role = LEGACY_CATEGORIES[a.profile.role]; });
+    store.set('jaiz_all_assessments', subs);
+  }
   state.comments = store.raw('jaiz_comments') || '';
   state.aiReport = store.raw('jaiz_ai_report') || null;
   state.apiKey = store.raw('jaiz_api_key') || '';
@@ -60,11 +62,11 @@ function loadState() {
 }
 
 const answeredCount = () => Object.keys(state.answers).filter(k => state.answers[k] !== undefined).length;
-const hasProfile = () => !!state.profile.name;
+const hasProfile = () => !!(state.profile.title || state.profile.name);
 // Company view is limited to the Managing Director (UI-only: there is no login, so this is not real access control)
 const isMD = () => state.profile.role === 'MD';
-// EDs and Heads of Department see their own department; the MD sees every department
-const canSeeDepartment = () => isMD() || ['ED', 'HOD (Department)'].includes(state.profile.role);
+// EDs and Heads of Division see their own department; the MD sees every department
+const canSeeDepartment = () => isMD() || ['ED', 'HOD'].includes(state.profile.role);
 
 function firstUnanswered() {
   for (let a = 0; a < AREAS.length; a++) {
@@ -356,12 +358,12 @@ function renderSetup(view) {
 
     <form id="profile-form" class="form-card" novalidate>
       <div class="field">
-        <label for="f-name">Full name</label>
-        <input id="f-name" type="text" autocomplete="name" placeholder="e.g. Aisha Bello" value="${esc(p.name)}" required>
+        <label for="f-title">Your role</label>
+        <input id="f-title" type="text" autocomplete="organization-title" placeholder="Enter your role, e.g. Relationship Manager" value="${esc(p.title || '')}" required>
       </div>
 
       <fieldset class="field">
-        <legend>Your role</legend>
+        <legend>Select category</legend>
         <div class="choice-row">
           ${ROLES.map(r => `
             <label class="choice">
@@ -373,14 +375,14 @@ function renderSetup(view) {
 
       <div class="field-row">
         <div class="field">
-          <label for="f-dept">Department <span class="optional-tag hidden">Optional for MD</span></label>
+          <label for="f-dept">Division <span class="optional-tag hidden">Optional for MD</span></label>
           <select id="f-dept">
-            <option value="">Select department…</option>
+            <option value="">Select division…</option>
             ${DEPARTMENTS.map(d => `<option ${p.department === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
           </select>
         </div>
         <div class="field">
-          <label for="f-div">Division <span class="optional-tag hidden">Optional for MD</span></label>
+          <label for="f-div">Group <span class="optional-tag hidden">Optional for MD</span></label>
           <select id="f-div" ${p.department ? '' : 'disabled'}></select>
         </div>
       </div>
@@ -398,7 +400,7 @@ function renderSetup(view) {
   const fillDivs = () => {
     const divs = DIVISIONS_BY_DEPT[dept.value] || [];
     div.disabled = !divs.length;
-    div.innerHTML = `<option value="">Select division…</option>` + divs.map(d => `<option ${p.division === d ? 'selected' : ''}>${esc(d)}</option>`).join('');
+    div.innerHTML = `<option value="">Select group…</option>` + divs.map(d => `<option ${p.division === d ? 'selected' : ''}>${esc(d)}</option>`).join('');
   };
   fillDivs();
   dept.addEventListener('change', fillDivs);
@@ -416,16 +418,16 @@ function renderSetup(view) {
   $('#profile-form').addEventListener('submit', e => {
     e.preventDefault();
     const profile = {
-      name: $('#f-name').value.trim(),
+      title: $('#f-title').value.trim(),
       role: ($('input[name="role"]:checked') || {}).value || '',
       department: dept.value,
       division: div.value
     };
     const needsDept = profile.role !== 'MD';
-    if (!profile.name || !profile.role || (needsDept && (!profile.department || !profile.division))) {
+    if (!profile.title || !profile.role || (needsDept && (!profile.department || !profile.division))) {
       $('#form-error').textContent = needsDept
         ? 'Please fill in every field to continue.'
-        : 'Please enter your name to continue.';
+        : 'Please enter your role to continue.';
       $('#form-error').classList.remove('hidden');
       return;
     }
@@ -502,10 +504,10 @@ function railHTML(ai, qi) {
     <aside class="rail">
       <div class="rail-card">
         <div class="rail-who">
-          <div class="avatar">${esc(state.profile.name).slice(0, 1).toUpperCase()}</div>
+          <div class="avatar">${esc(personLabel(state.profile).slice(0, 1).toUpperCase())}</div>
           <div>
-            <div class="rail-name">${esc(state.profile.name)}</div>
-            <div class="rail-dept">${esc(state.profile.department || roleLabel(state.profile.role))}</div>
+            <div class="rail-name">${esc(personLabel(state.profile))}</div>
+            <div class="rail-dept">${esc(state.profile.department || categoryLabel(state.profile.role))}</div>
           </div>
           <a href="#/setup" class="icon-btn sm" title="Edit details" aria-label="Edit details">${icon('edit', 15)}</a>
         </div>
@@ -691,7 +693,7 @@ function renderReport(view) {
       <div class="report-hero-top">
         <div>
           <div class="eyebrow eyebrow-accent">Digital maturity report · ${date}</div>
-          <div class="report-who">${[p.name || 'Anonymous', p.role, p.department, p.division].filter(Boolean).map(esc).join(' <span>·</span> ')}</div>
+          <div class="report-who">${[personLabel(p), categoryLabel(p.role), p.department, p.division].filter(Boolean).map(esc).join(' <span>·</span> ')}</div>
         </div>
         <div class="report-actions">
           <div class="menu">
@@ -842,7 +844,7 @@ function answersPanel() {
   return `
   <div class="answers">
     <section class="card answers-area">
-      <div class="card-head"><h3>${icon('message', 18)} Your comments</h3><a href="#/assess/finish" class="answers-edit">${icon('edit', 14)} ${comments ? 'Edit' : 'Add comments'}</a></div>
+      <div class="card-head"><h3>${icon('message', 18)} Your comments</h3></div>
       ${comments ? `<p class="comments-text">${esc(comments)}</p>` : `<p class="muted small">No additional comments. This is optional.</p>`}
     </section>
     ${AREAS.map((a, ai) => `
@@ -858,7 +860,6 @@ function answersPanel() {
               <div class="answers-a">
                 ${opt ? `<span class="level-pill"><span class="level-dot" style="background:${MATURITY_LABELS[v - 1].color}"></span>Level ${v} · ${LEVEL_NAMES[v - 1]}</span><span class="answers-text">${opt.text}</span>`
                       : `<span class="level-pill muted">${v === 'unsure' ? 'Not sure' : 'Not answered'}</span>`}
-                <a href="#/assess/${ai + 1}/${qi + 1}" class="answers-edit">${icon('edit', 14)} Change</a>
               </div>
             </li>`;
           }).join('')}
@@ -1149,7 +1150,7 @@ function commentsCard(all) {
       </div>
       ${withComments.length ? `<ul class="comment-list">${withComments.map(a => `
         <li>
-          <div class="comment-who"><strong>${esc(a.profile.name)}</strong> · ${esc(a.profile.role)}${a.profile.department ? ` · ${esc(a.profile.department)}` : ''}${a.profile.division ? ` / ${esc(a.profile.division)}` : ''}
+          <div class="comment-who"><strong>${esc(personLabel(a.profile))}</strong> · ${esc(categoryLabel(a.profile.role))}${a.profile.department ? ` · ${esc(a.profile.department)}` : ''}${a.profile.division ? ` / ${esc(a.profile.division)}` : ''}
             <span class="muted small">${new Date(a.timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
           <p class="comments-text">${esc(a.comments)}</p>
         </li>`).join('')}</ul>` : `<p class="muted small">No one has added comments yet.</p>`}
@@ -1158,7 +1159,7 @@ function commentsCard(all) {
 
 function renderRestricted(view, kind) {
   const copy = kind === 'department'
-    ? ['Department view is for EDs and Heads of Department', 'Combined results for a department are available to its ED and Head of Department, and to the MD. Your own report is available to you at any time.']
+    ? ['Department view is for EDs and Heads of Division', 'Combined results for a department are available to its ED and Head of Division, and to the MD. Your own report is available to you at any time.']
     : ['Company view is for the Managing Director', 'Combined results across departments are only available to the MD. Your own report is available to you at any time.'];
   view.innerHTML = `
   <section class="wrap narrow empty">
@@ -1173,7 +1174,7 @@ function renderRestricted(view, kind) {
 }
 
 /* ─────────────────────────────────────────────
-   Department view (ED and HOD (Department): own department; MD: any)
+   Department view (ED and Head of Division: own department; MD: any)
    ───────────────────────────────────────────── */
 function renderDepartment(view, requested) {
   // EDs and HODs are locked to their own department; the MD can open any department.
@@ -1263,7 +1264,7 @@ function renderDepartment(view, requested) {
         ${people.map((a, i) => `
         <li>
           <span class="rank-pos">${i + 1}</span>
-          <span class="rank-name">${esc(a.profile.name)}<small>${esc(a.profile.role)} · ${esc(a.profile.division || 'No division')}</small></span>
+          <span class="rank-name">${esc(personLabel(a.profile))}<small>${esc(categoryLabel(a.profile.role))} · ${esc(a.profile.division || 'No division')}</small></span>
           <span class="bar-track"><span class="bar-fill" style="width:${(a.overall / 5) * 100}%;background:${a.maturity.color}"></span>
             <i class="bar-dot" style="left:${(deptAvg.overall / 5) * 100}%" title="Department average"></i></span>
           <span class="rank-score">${fmt(a.overall)}</span>
@@ -1360,7 +1361,7 @@ function bindCompany() {
           answers[q.id] = Math.max(1, Math.min(5, Math.round(v)));
         }));
         all.push({ id: Date.now() + di * 10 + r, timestamp: new Date().toISOString(),
-          profile: { name: `Demo respondent ${r + 1}`, role: 'Other', department: dept, division: DIVISIONS_BY_DEPT[dept][r % DIVISIONS_BY_DEPT[dept].length] }, answers,
+          profile: { title: `Demo respondent ${r + 1}`, role: 'Other', department: dept, division: DIVISIONS_BY_DEPT[dept][r % DIVISIONS_BY_DEPT[dept].length] }, answers,
           comments: r === 0 && di % 3 === 0 ? DEMO_COMMENTS[(di / 3) % DEMO_COMMENTS.length] : '' });
       }
     });
@@ -1428,7 +1429,7 @@ function setupChrome() {
 }
 
 function loadSample() {
-  state.profile = { name: 'Sample User', role: 'HOD (Department)', department: 'Technology', division: 'IT Application Management' };
+  state.profile = { title: 'Head, IT Applications', role: 'HOD', department: 'Technology', division: 'IT Application Management' };
   store.set('jaiz_profile', state.profile);
   const answers = {};
   AREAS.forEach(a => a.questions.forEach(q => { answers[q.id] = Math.floor(Math.random() * 3) + 2; }));

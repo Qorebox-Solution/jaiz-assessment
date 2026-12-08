@@ -1,3 +1,5 @@
+import { categoryLabel, personLabel } from './org.js';
+
 let conversationHistory = [];
 let currentController = null;
 
@@ -10,8 +12,8 @@ function buildSystemPrompt(profile, areaScores, overall, maturityLabel) {
 The user has completed a digital and AI maturity self-assessment. Here are their results:
 
 Profile:
-- Name: ${profile.name}
-- Role: ${profile.role}
+- Role: ${personLabel(profile)}
+- Category: ${categoryLabel(profile.role)}
 - Department: ${profile.department || 'Not specified (organisation-wide)'}
 - Division: ${profile.division || 'Not specified'}
 

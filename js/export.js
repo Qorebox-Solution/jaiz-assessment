@@ -1,4 +1,5 @@
 import { AREAS } from './questions.js';
+import { categoryLabel, personLabel } from './org.js';
 
 async function downloadPDF(profile, areaScores, overall, maturityLabel, aiReport) {
   const { jsPDF } = window.jspdf;
@@ -38,8 +39,8 @@ async function downloadPDF(profile, areaScores, overall, maturityLabel, aiReport
   y += 8;
   doc.setFontSize(10);
   doc.setFont(undefined, 'normal');
-  doc.text(`Name: ${profile.name}`, margin, y); y += 6;
-  doc.text(`Role: ${profile.role}`, margin, y); y += 6;
+  doc.text(`Role: ${personLabel(profile)}`, margin, y); y += 6;
+  doc.text(`Category: ${categoryLabel(profile.role)}`, margin, y); y += 6;
   doc.text(`Department: ${profile.department || 'Not specified'}`, margin, y); y += 6;
   doc.text(`Division: ${profile.division || 'Not specified'}`, margin, y); y += 12;
 
@@ -171,8 +172,8 @@ function downloadCSV(profile, areaScores) {
   const answers = JSON.parse(localStorage.getItem('jaiz_answers') || '{}');
   let csv = 'Section,Item,Value\n';
 
-  csv += `Profile,Name,${profile.name}\n`;
-  csv += `Profile,Role,${profile.role}\n`;
+  csv += `Profile,Role,"${personLabel(profile).replace(/"/g, '""')}"\n`;
+  csv += `Profile,Category,"${categoryLabel(profile.role)}"\n`;
   csv += `Profile,Department,"${profile.department || ''}"\n`;
   csv += `Profile,Division,"${profile.division || ''}"\n`;
   csv += `Profile,Date,${new Date().toISOString()}\n\n`;
@@ -211,7 +212,7 @@ function copySummary(profile, areaScores, overall, maturityLabel) {
 
   let text = `DIGITAL & AI MATURITY ASSESSMENT\n`;
   text += `${'='.repeat(45)}\n\n`;
-  text += `Assessed by: ${profile.name} (${profile.role})\n`;
+  text += `Assessed by: ${personLabel(profile)} (${categoryLabel(profile.role)})\n`;
   if (profile.department) text += `Department: ${profile.department}${profile.division ? ` | Division: ${profile.division}` : ''}\n`;
   text += `Date: ${new Date().toLocaleDateString('en-NG')}\n\n`;
   text += `Overall Score: ${overall}/5 (${maturityLabel})\n\n`;

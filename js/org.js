@@ -45,4 +45,25 @@ const DIVISIONS_BY_DEPT = {
 
 const DEPARTMENTS = Object.keys(DIVISIONS_BY_DEPT);
 
-export { DEPARTMENTS, DIVISIONS_BY_DEPT };
+// Staff categories chosen on the "Your details" page (stored as profile.role)
+const CATEGORY_LABELS = {
+  MD: 'Managing Director',
+  ED: 'Executive Director',
+  HOD: 'Head of Division',
+  HOG: 'Head of Group',
+  Other: 'Other'
+};
+
+// Categories saved by earlier versions of the app
+const LEGACY_CATEGORIES = {
+  'HOD (Department)': 'HOD',   // was "Head of Department", now "Head of Division"
+  'HOD (Division)': 'HOG',     // was "Head of Division", now "Head of Group"
+  Staff: 'Other'
+};
+
+const categoryLabel = (value) => CATEGORY_LABELS[value] || value || '';
+
+// The person's free-text role (job title); older profiles stored a name instead
+const personLabel = (profile) => (profile && (profile.title || profile.name)) || 'Anonymous';
+
+export { DEPARTMENTS, DIVISIONS_BY_DEPT, CATEGORY_LABELS, LEGACY_CATEGORIES, categoryLabel, personLabel };
