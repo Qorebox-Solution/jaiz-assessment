@@ -616,7 +616,7 @@ function finishStage() {
 
         <div class="stage-nav">
           <button class="btn btn-text" id="btn-prev">${icon('arrowLeft', 16)} Previous</button>
-          <a class="btn btn-primary" href="#/report">See your report ${icon('arrowRight', 16)}</a>
+          <a class="btn btn-primary" href="#/report">Submit assessment ${icon('arrowRight', 16)}</a>
         </div>
       </div>`;
 }
