@@ -277,7 +277,6 @@ function clearEverything() {
   localStorage.removeItem('jaiz_profile');
   localStorage.removeItem('jaiz_answers');
   localStorage.removeItem('jaiz_ai_report');
-  localStorage.removeItem('jaiz_api_key');
   localStorage.removeItem('jaiz_comments');
   localStorage.removeItem('jaiz_submitted_id');
 }

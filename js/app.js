@@ -39,7 +39,6 @@ const state = {
   profile: {},
   comments: '',
   aiReport: null,
-  apiKey: '',
   cursor: { area: 0, q: 0 },
   reportTab: 'overview',
   sortByScore: true,
@@ -57,7 +56,6 @@ function loadState() {
   }
   state.comments = store.raw('jaiz_comments') || '';
   state.aiReport = store.raw('jaiz_ai_report') || null;
-  state.apiKey = store.raw('jaiz_api_key') || '';
   state.cursor = firstUnanswered();
 }
 
@@ -924,7 +922,6 @@ const SUGGESTIONS = [
 ];
 
 function adviserPanel() {
-  const hasKey = !!state.apiKey;
   return `
   <div class="adviser">
     <div class="card adviser-main">
@@ -934,23 +931,9 @@ function adviserPanel() {
           <p class="muted small">Three priorities, a 90-day plan, AI use cases for ${esc(state.profile.department || 'your division')}, and quick wins.</p>
         </div>
         <div class="adviser-btns">
-          <button class="btn btn-primary" id="btn-generate" ${hasKey ? '' : 'disabled'}>${icon(state.aiReport ? 'refresh' : 'sparkles', 16)} ${state.aiReport ? 'Regenerate' : 'Generate report'}</button>
+          <button class="btn btn-primary" id="btn-generate">${icon(state.aiReport ? 'refresh' : 'sparkles', 16)} ${state.aiReport ? 'Regenerate' : 'Generate report'}</button>
           <button class="btn btn-outline danger hidden" id="btn-stop">${icon('stop', 14)} Stop</button>
         </div>
-      </div>
-
-      <div class="key-box ${hasKey ? 'collapsed' : ''}" id="key-box">
-        ${hasKey ? `
-          <span class="muted small">${icon('key', 14)} Gemini key saved in this browser</span>
-          <button class="btn btn-text btn-sm" id="btn-change-key">Change</button>` : `
-          <div class="key-intro">
-            <strong>${icon('key', 16)} Connect Google Gemini</strong>
-            <p class="muted small">The adviser sees only your scores and profile, never your individual answers. Your key is stored in this browser.</p>
-          </div>
-          <div class="key-row">
-            <input type="password" id="gemini-api-key" placeholder="Paste your Gemini API key" autocomplete="off">
-            <button class="btn btn-primary" id="btn-save-key">Save key</button>
-          </div>`}
       </div>
 
       <div class="ai-report" id="ai-report">
@@ -975,8 +958,8 @@ function adviserPanel() {
         </div>
       </div>
       <form class="chat-input" id="chat-form">
-        <input type="text" id="chat-input" placeholder="${hasKey ? 'Ask a follow-up question…' : 'Add a Gemini key to chat'}" ${hasKey ? '' : 'disabled'}>
-        <button class="icon-btn filled" type="submit" aria-label="Send" ${hasKey ? '' : 'disabled'}>${icon('send', 16)}</button>
+        <input type="text" id="chat-input" placeholder="Ask a follow-up question…">
+        <button class="icon-btn filled" type="submit" aria-label="Send">${icon('send', 16)}</button>
       </form>
     </aside>
   </div>`;
@@ -985,19 +968,6 @@ function adviserPanel() {
 function bindAdviser() {
   const rerender = () => { $('#panel-adviser').innerHTML = adviserPanel(); bindAdviser(); };
 
-  $('#btn-save-key')?.addEventListener('click', () => {
-    const v = $('#gemini-api-key').value.trim();
-    if (!v) { $('#gemini-api-key').classList.add('shake'); setTimeout(() => $('#gemini-api-key')?.classList.remove('shake'), 500); return; }
-    state.apiKey = v;
-    localStorage.setItem('jaiz_api_key', v);
-    rerender();
-  });
-  $('#btn-change-key')?.addEventListener('click', () => {
-    state.apiKey = '';
-    localStorage.removeItem('jaiz_api_key');
-    rerender();
-  });
-
   const genBtn = $('#btn-generate'), stopBtn = $('#btn-stop'), out = $('#ai-report');
   genBtn?.addEventListener('click', async () => {
     const { areaScores, overall, maturity } = results();
@@ -1005,7 +975,7 @@ function bindAdviser() {
     stopBtn.classList.remove('hidden');
     out.innerHTML = '<div class="loading-pulse">Drafting your advisory report…</div>';
     try {
-      const report = await generateReport(state.apiKey, state.profile, areaScores, overall, maturity.label,
+      const report = await generateReport(state.profile, areaScores, overall, maturity.label,
         (chunk, full) => { out.innerHTML = marked.parse(full); });
       if (report) {
         state.aiReport = report;
@@ -1025,7 +995,7 @@ function bindAdviser() {
 
   const log = $('#chat-log'), input = $('#chat-input');
   const send = async (question) => {
-    if (!question || !state.apiKey) return;
+    if (!question) return;
     $('.chat-suggest', log)?.remove();
     const { areaScores, overall, maturity } = results();
     log.insertAdjacentHTML('beforeend', `<div class="msg user">${esc(question)}</div>`);
@@ -1035,7 +1005,7 @@ function bindAdviser() {
     log.appendChild(reply);
     log.scrollTop = log.scrollHeight;
     try {
-      await askFollowUp(state.apiKey, question, state.profile, areaScores, overall, maturity.label,
+      await askFollowUp(question, state.profile, areaScores, overall, maturity.label,
         (chunk, full) => { reply.innerHTML = marked.parse(full); log.scrollTop = log.scrollHeight; });
     } catch (err) {
       reply.innerHTML = `<span class="error-message">${esc(err.message)}</span>`;

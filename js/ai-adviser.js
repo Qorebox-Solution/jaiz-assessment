@@ -32,7 +32,7 @@ Guidance:
 - Reference widely recognised industry benchmarks and frameworks where useful`;
 }
 
-async function generateReport(apiKey, profile, areaScores, overall, maturityLabel, onChunk) {
+async function generateReport(profile, areaScores, overall, maturityLabel, onChunk) {
   const systemPrompt = buildSystemPrompt(profile, areaScores, overall, maturityLabel);
 
   const userPrompt = `Based on this digital maturity assessment, please provide a comprehensive AI advisory report with the following sections:
@@ -51,10 +51,10 @@ Specific AI and machine learning use cases relevant to this division that could 
 
 Please be specific, practical, and reference the actual scores where relevant.`;
 
-  return callGemini(apiKey, systemPrompt, userPrompt, onChunk);
+  return callGemini(systemPrompt, userPrompt, onChunk);
 }
 
-async function askFollowUp(apiKey, question, profile, areaScores, overall, maturityLabel, onChunk) {
+async function askFollowUp(question, profile, areaScores, overall, maturityLabel, onChunk) {
   if (conversationHistory.length === 0) {
     const systemPrompt = buildSystemPrompt(profile, areaScores, overall, maturityLabel);
     conversationHistory.push({ role: 'user', parts: [{ text: systemPrompt + '\n\nI have some follow-up questions about my results.' }] });
@@ -63,14 +63,14 @@ async function askFollowUp(apiKey, question, profile, areaScores, overall, matur
 
   conversationHistory.push({ role: 'user', parts: [{ text: question }] });
 
-  const response = await callGemini(apiKey, null, null, onChunk, conversationHistory);
+  const response = await callGemini(null, null, onChunk, conversationHistory);
 
   conversationHistory.push({ role: 'model', parts: [{ text: response }] });
 
   return response;
 }
 
-async function callGemini(apiKey, systemPrompt, userPrompt, onChunk, history = null) {
+async function callGemini(systemPrompt, userPrompt, onChunk, history = null) {
   if (currentController) {
     currentController.abort();
   }
@@ -80,26 +80,18 @@ async function callGemini(apiKey, systemPrompt, userPrompt, onChunk, history = n
     { role: 'user', parts: [{ text: userPrompt }] }
   ];
 
-  const body = { contents };
+  const body = { contents, stream: true };
   if (systemPrompt && !history) {
     body.systemInstruction = { parts: [{ text: systemPrompt }] };
   }
 
-  body.generationConfig = {
-    temperature: 0.7,
-    maxOutputTokens: 4096
-  };
-
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: currentController.signal
-      }
-    );
+    const response = await fetch('/api/gemini', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: currentController.signal
+    });
 
     if (!response.ok) {
       const err = await response.text();
