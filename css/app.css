@@ -444,6 +444,11 @@ kbd { font-family: var(--sans); font-size: .6875rem; font-weight: 600; padding: 
 .ai-report strong { color: var(--ink); }
 .ai-report pre, .ai-report code { overflow-x: auto; max-width: 100%; }
 .ai-report pre { background: var(--sunken); border-radius: var(--r-md); padding: .75rem 1rem; font-size: .8125rem; white-space: pre-wrap; word-break: break-word; }
+.ai-report table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .85rem; }
+.ai-report th, .ai-report td { padding: .65rem .75rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.ai-report th { background: var(--sunken); font-weight: 600; color: var(--ink); white-space: nowrap; }
+.ai-report td { color: var(--ink-2); }
+.ai-report tr:hover td { background: var(--paper); }
 .ai-empty-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .ai-empty-grid div { border: 1px dashed var(--line-2); border-radius: var(--r-md); padding: 1.1rem; font-size: .875rem; font-weight: 500; color: var(--ink-2); display: grid; gap: .3rem; }
 .ai-empty-grid span { font-family: var(--serif); color: var(--accent-600); font-weight: 600; }
