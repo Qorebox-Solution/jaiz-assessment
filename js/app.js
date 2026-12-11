@@ -891,9 +891,12 @@ function submittedEntry() {
   return id ? store.get('jaiz_all_assessments', []).find(a => a.id === id) || null : null;
 }
 
-function submitAssessment() {
+async function submitAssessment() {
   if (answeredCount() === 0) return toast('Answer some questions first');
   const all = store.get('jaiz_all_assessments', []);
+  const areaScores = calculateAreaScores(state.answers);
+  const overall = calculateOverallScore(areaScores);
+  const maturity = getMaturityLabel(overall);
   const entry = {
     id: store.get('jaiz_submitted_id', null) || Date.now(),
     timestamp: new Date().toISOString(),
@@ -905,6 +908,26 @@ function submitAssessment() {
   if (idx >= 0) all[idx] = entry; else all.push(entry);
   store.set('jaiz_all_assessments', all);
   store.set('jaiz_submitted_id', entry.id);
+
+  try {
+    await fetch('/api/submissions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        role: state.profile.role,
+        department: state.profile.department,
+        division: state.profile.division,
+        answers: state.answers,
+        scores: areaScores.map(a => ({ id: a.id, name: a.name, score: a.score })),
+        overall,
+        maturity: maturity.label,
+        comments: (state.comments || '').trim()
+      })
+    });
+  } catch (e) {
+    // server save failed — local save still worked
+  }
+
   toast(idx >= 0 ? 'Submission updated' : 'Assessment submitted');
   const btn = $('#btn-submit');
   if (btn) btn.innerHTML = `${icon('upload', 16)} Update submission`;
