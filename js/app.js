@@ -910,7 +910,7 @@ async function submitAssessment() {
   store.set('jaiz_submitted_id', entry.id);
 
   try {
-    await fetch('/api/submissions', {
+    const res = await fetch('/api/submissions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -924,6 +924,7 @@ async function submitAssessment() {
         comments: (state.comments || '').trim()
       })
     });
+    if (res.ok) store.set('jaiz_synced_' + entry.id, true);
   } catch (e) {
     // server save failed — local save still worked
   }
@@ -1436,9 +1437,39 @@ function loadSample() {
 /* ─────────────────────────────────────────────
    Boot
    ───────────────────────────────────────────── */
+async function syncPendingSubmissions() {
+  const all = store.get('jaiz_all_assessments', []);
+  if (!all.length) return;
+  for (const entry of all) {
+    const syncKey = 'jaiz_synced_' + entry.id;
+    if (store.get(syncKey, false)) continue;
+    const areaScores = calculateAreaScores(entry.answers || {});
+    const overall = calculateOverallScore(areaScores);
+    const maturity = getMaturityLabel(overall);
+    try {
+      const res = await fetch('/api/submissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: entry.profile?.role,
+          department: entry.profile?.department,
+          division: entry.profile?.division,
+          answers: entry.answers,
+          scores: areaScores.map(a => ({ id: a.id, name: a.name, score: a.score })),
+          overall,
+          maturity: maturity.label,
+          comments: (entry.comments || '').trim()
+        })
+      });
+      if (res.ok) store.set(syncKey, true);
+    } catch { /* server unreachable — will retry next visit */ }
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   loadState();
   setupChrome();
   window.addEventListener('hashchange', render);
   render();
+  syncPendingSubmissions();
 });
