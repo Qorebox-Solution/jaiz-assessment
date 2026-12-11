@@ -21,7 +21,8 @@ let pool = null;
 
 async function initDB() {
   if (!DATABASE_URL) { console.log('No DATABASE_URL — submissions will not be stored'); return; }
-  pool = new Pool({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  const connStr = DATABASE_URL.replace(/[?&]sslmode=[^&]*/g, '');
+  pool = new Pool({ connectionString: connStr, ssl: { rejectUnauthorized: false } });
   await pool.query(`
     CREATE TABLE IF NOT EXISTS submissions (
       id SERIAL PRIMARY KEY,
