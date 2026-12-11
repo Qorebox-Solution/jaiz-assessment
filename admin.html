@@ -422,9 +422,9 @@
       return;
     }
     $('#empty-state').classList.add('hidden');
-    $('#table-body').innerHTML = submissions.map(s => `
+    $('#table-body').innerHTML = submissions.map((s, i) => `
       <tr>
-        <td>${s.id}</td>
+        <td>${submissions.length - i}</td>
         <td>${new Date(s.submitted_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
         <td>${s.role || '—'}</td>
         <td>${s.department || '—'}</td>
