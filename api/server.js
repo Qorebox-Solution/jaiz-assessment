@@ -208,6 +208,61 @@ app.get('/api/admin/export', requireAdmin, async (req, res) => {
   }
 });
 
+app.get('/api/admin/dashboard', requireAdmin, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'Database not available' });
+
+  try {
+    const result = await pool.query(
+      `SELECT id, submitted_at, role, department, division, scores, overall, maturity FROM submissions ORDER BY submitted_at DESC`
+    );
+    const rows = result.rows;
+    if (!rows.length) return res.json({ total: 0 });
+
+    const total = rows.length;
+    const avgOverall = +(rows.reduce((s, r) => s + (r.overall || 0), 0) / total).toFixed(2);
+
+    const areaMap = {};
+    rows.forEach(r => {
+      (r.scores || []).forEach(s => {
+        if (!areaMap[s.id]) areaMap[s.id] = { id: s.id, name: s.name, sum: 0, count: 0 };
+        areaMap[s.id].sum += s.score;
+        areaMap[s.id].count++;
+      });
+    });
+    const areaScores = Object.values(areaMap).map(a => ({ id: a.id, name: a.name, score: +(a.sum / a.count).toFixed(2) }));
+    areaScores.sort((a, b) => b.score - a.score);
+
+    const deptMap = {};
+    rows.forEach(r => {
+      const d = r.department || 'Unknown';
+      if (!deptMap[d]) deptMap[d] = { name: d, submissions: 0, sum: 0, areaMap: {} };
+      deptMap[d].submissions++;
+      deptMap[d].sum += r.overall || 0;
+      (r.scores || []).forEach(s => {
+        if (!deptMap[d].areaMap[s.id]) deptMap[d].areaMap[s.id] = { id: s.id, name: s.name, sum: 0, count: 0 };
+        deptMap[d].areaMap[s.id].sum += s.score;
+        deptMap[d].areaMap[s.id].count++;
+      });
+    });
+    const divisions = Object.values(deptMap).map(d => ({
+      name: d.name,
+      submissions: d.submissions,
+      overall: +(d.sum / d.submissions).toFixed(2),
+      areaScores: Object.values(d.areaMap).map(a => ({ id: a.id, name: a.name, score: +(a.sum / a.count).toFixed(2) }))
+    })).sort((a, b) => b.overall - a.overall);
+
+    const roles = {};
+    rows.forEach(r => { const rl = r.role || 'Unknown'; roles[rl] = (roles[rl] || 0) + 1; });
+
+    const maturityLabel = avgOverall < 1.5 ? 'Ad-hoc' : avgOverall < 2.5 ? 'Emerging' : avgOverall < 3.5 ? 'Defined' : avgOverall < 4.5 ? 'Managed' : 'Optimised';
+
+    res.json({ total, avgOverall, maturityLabel, areaScores, divisions, roles });
+  } catch (err) {
+    console.error('Dashboard error:', err.message);
+    res.status(500).json({ error: 'Failed to build dashboard' });
+  }
+});
+
 app.delete('/api/admin/submissions/:id', requireAdmin, async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'Database not available' });
 

@@ -95,6 +95,40 @@
     .detail-scores .row { display: flex; justify-content: space-between; padding: .5rem .75rem; background: var(--sunken); border-radius: var(--r-sm); font-size: .85rem; }
     .detail-scores .row .score { font-weight: 600; color: var(--brand); }
 
+    .tabs { display: flex; gap: 0; border-bottom: 2px solid var(--line); margin-bottom: 2rem; }
+    .tab { padding: .65rem 1.25rem; font-size: .9rem; font-weight: 500; color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all .15s; background: none; border-top: 0; border-left: 0; border-right: 0; }
+    .tab:hover { color: var(--ink); }
+    .tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 1.25rem 1.5rem; box-shadow: var(--shadow-1); }
+    .kpi-hero { border-left: 4px solid var(--brand); }
+    .kpi .kpi-label { font-size: .78rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: .35rem; }
+    .kpi .kpi-value { font-family: var(--serif); font-size: 2.25rem; font-weight: 500; color: var(--ink); line-height: 1.1; }
+    .kpi .kpi-value small { font-size: .9rem; color: var(--ink-3); font-family: var(--sans); }
+    .kpi .kpi-sub { font-size: .8rem; color: var(--ink-3); margin-top: .25rem; }
+
+    .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+    @media (max-width: 800px) { .dash-grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 1.5rem; box-shadow: var(--shadow-1); }
+    .card h3 { font-family: var(--serif); font-weight: 500; font-size: 1.1rem; margin-bottom: 1rem; }
+
+    .area-bar { display: flex; align-items: center; gap: .75rem; margin-bottom: .6rem; font-size: .85rem; }
+    .area-bar .area-name { width: 160px; flex-shrink: 0; color: var(--ink-2); }
+    .area-bar .bar-track { flex: 1; height: 8px; background: var(--sunken); border-radius: 4px; overflow: hidden; }
+    .area-bar .bar-fill { height: 100%; border-radius: 4px; transition: width .4s ease; }
+    .area-bar .bar-score { width: 40px; text-align: right; font-weight: 600; }
+
+    .div-row { display: flex; align-items: center; justify-content: space-between; padding: .6rem .75rem; border-radius: var(--r-sm); font-size: .85rem; }
+    .div-row:nth-child(odd) { background: var(--sunken); }
+    .div-row .div-name { flex: 1; }
+    .div-row .div-count { color: var(--ink-3); width: 80px; text-align: center; }
+    .div-row .div-score { font-weight: 600; width: 50px; text-align: right; }
+
+    canvas#radar { max-width: 100%; max-height: 320px; }
+
     .empty { text-align: center; padding: 4rem 2rem; color: var(--ink-3); }
     .error { color: var(--danger); font-size: .85rem; margin-top: .5rem; }
     .hidden { display: none !important; }
@@ -131,26 +165,36 @@
 
 <div id="app-main" class="hidden">
   <div class="container">
-    <h1 class="page-title">Assessment Submissions</h1>
-    <div class="stats" id="stats"></div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Date</th>
-            <th>Role</th>
-            <th>Division</th>
-            <th>Group</th>
-            <th>Score</th>
-            <th>Maturity</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="table-body"></tbody>
-      </table>
+    <div class="tabs">
+      <button class="tab active" data-tab="dashboard">Dashboard</button>
+      <button class="tab" data-tab="submissions">Submissions</button>
     </div>
-    <div id="empty-state" class="empty hidden">No submissions yet.</div>
+
+    <div class="tab-panel active" id="panel-dashboard">
+      <div id="dash-content"><div class="empty">Loading...</div></div>
+    </div>
+
+    <div class="tab-panel" id="panel-submissions">
+      <div class="stats" id="stats"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Date</th>
+              <th>Role</th>
+              <th>Division</th>
+              <th>Group</th>
+              <th>Score</th>
+              <th>Maturity</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+      <div id="empty-state" class="empty hidden">No submissions yet.</div>
+    </div>
   </div>
 </div>
 </main>
@@ -161,16 +205,27 @@
 
 <footer class="footer">&copy; 2026 Qorebox &middot; Digital &amp; AI Maturity Assessment</footer>
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script>
   let adminKey = sessionStorage.getItem('admin_key') || '';
   let submissions = [];
+  let radarChart = null;
 
   const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
   const api = async (path, opts = {}) => {
     const res = await fetch(path, { ...opts, headers: { 'x-admin-key': adminKey, ...opts.headers } });
     if (res.status === 401) { logout(); throw new Error('Unauthorized'); }
     return res;
   };
+
+  // Tabs
+  $$('.tab').forEach(tab => tab.addEventListener('click', () => {
+    $$('.tab').forEach(t => t.classList.remove('active'));
+    $$('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    $(`#panel-${tab.dataset.tab}`).classList.add('active');
+  }));
 
   // Login
   if (adminKey) { showMain(); }
@@ -197,7 +252,7 @@
     $('#app-login').classList.add('hidden');
     $('#app-main').classList.remove('hidden');
     $('#bar-actions').style.display = 'flex';
-    loadSubmissions();
+    loadAll();
   }
 
   function logout() {
@@ -208,6 +263,137 @@
     $('#bar-actions').style.display = 'none';
   }
 
+  async function loadAll() {
+    await Promise.all([loadDashboard(), loadSubmissions()]);
+  }
+
+  // ── Dashboard ──
+  async function loadDashboard() {
+    try {
+      const res = await api('/api/admin/dashboard');
+      const d = await res.json();
+      renderDashboard(d);
+    } catch { $('#dash-content').innerHTML = '<div class="empty">Failed to load dashboard.</div>'; }
+  }
+
+  function barColor(score) {
+    if (score >= 4.5) return 'var(--good)';
+    if (score >= 3.5) return 'var(--brand)';
+    if (score >= 2.5) return 'var(--accent-600)';
+    if (score >= 1.5) return 'var(--warn)';
+    return 'var(--danger)';
+  }
+
+  function maturityBadge(m) {
+    const cls = { 'Ad-hoc': 'red', 'Emerging': 'amber', 'Defined': 'amber', 'Managed': 'blue', 'Optimised': 'green' };
+    return `<span class="badge badge-${cls[m] || 'blue'}">${m || '—'}</span>`;
+  }
+
+  function renderDashboard(d) {
+    if (!d.total) {
+      $('#dash-content').innerHTML = '<div class="empty">No submissions yet. Once staff open the assessment link, their responses will appear here.</div>';
+      return;
+    }
+
+    const best = d.areaScores[0];
+    const worst = d.areaScores[d.areaScores.length - 1];
+    const divCount = d.divisions.length;
+
+    const areaBarsHtml = d.areaScores.map(a => `
+      <div class="area-bar">
+        <span class="area-name">${a.name}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(a.score / 5) * 100}%;background:${barColor(a.score)}"></div></div>
+        <span class="bar-score">${a.score.toFixed(1)}</span>
+      </div>
+    `).join('');
+
+    const divRowsHtml = d.divisions.map(div => `
+      <div class="div-row">
+        <span class="div-name">${div.name}</span>
+        <span class="div-count">${div.submissions} response${div.submissions === 1 ? '' : 's'}</span>
+        <span class="div-score">${div.overall.toFixed(1)}/5</span>
+        ${maturityBadge(div.overall < 1.5 ? 'Ad-hoc' : div.overall < 2.5 ? 'Emerging' : div.overall < 3.5 ? 'Defined' : div.overall < 4.5 ? 'Managed' : 'Optimised')}
+      </div>
+    `).join('');
+
+    const roleHtml = Object.entries(d.roles).map(([r, c]) => `<span class="badge badge-blue" style="margin:.2rem">${r}: ${c}</span>`).join(' ');
+
+    $('#dash-content').innerHTML = `
+      <div class="kpis">
+        <div class="kpi kpi-hero">
+          <div class="kpi-label">Company score</div>
+          <div class="kpi-value">${d.avgOverall.toFixed(1)}<small>/5</small></div>
+          <div class="kpi-sub">${maturityBadge(d.maturityLabel)}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Respondents</div>
+          <div class="kpi-value">${d.total}</div>
+          <div class="kpi-sub">across ${divCount} division${divCount === 1 ? '' : 's'}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Strongest area</div>
+          <div class="kpi-value" style="font-size:1.1rem">${best.name}</div>
+          <div class="kpi-sub">${best.score.toFixed(1)} average</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Biggest gap</div>
+          <div class="kpi-value" style="font-size:1.1rem">${worst.name}</div>
+          <div class="kpi-sub">${worst.score.toFixed(1)} average</div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="card">
+          <h3>Maturity by area</h3>
+          <canvas id="radar"></canvas>
+        </div>
+        <div class="card">
+          <h3>Scores by area</h3>
+          ${areaBarsHtml}
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:1.5rem">
+        <h3>By division</h3>
+        ${divRowsHtml}
+      </div>
+
+      <div class="card">
+        <h3>By role</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:.25rem">${roleHtml}</div>
+      </div>
+    `;
+
+    renderRadar(d.areaScores);
+  }
+
+  function renderRadar(areaScores) {
+    const ctx = $('#radar');
+    if (!ctx) return;
+    if (radarChart) radarChart.destroy();
+    radarChart = new Chart(ctx, {
+      type: 'radar',
+      data: {
+        labels: areaScores.map(a => a.name),
+        datasets: [{
+          label: 'Company average',
+          data: areaScores.map(a => a.score),
+          backgroundColor: 'rgba(0,114,254,.12)',
+          borderColor: '#0072FE',
+          borderWidth: 2,
+          pointBackgroundColor: '#0072FE',
+          pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: { r: { min: 0, max: 5, ticks: { stepSize: 1, font: { size: 11 } }, pointLabels: { font: { size: 11 } } } },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  // ── Submissions table ──
   async function loadSubmissions() {
     const res = await api('/api/admin/submissions');
     submissions = await res.json();
@@ -227,11 +413,6 @@
       <div class="stat-card"><div class="num">${avgScore}</div><div class="label">Avg Score (of 5)</div></div>
       <div class="stat-card"><div class="num">${latest}</div><div class="label">Latest Submission</div></div>
     `;
-  }
-
-  function maturityBadge(m) {
-    const cls = { 'Ad-hoc': 'red', 'Emerging': 'amber', 'Defined': 'amber', 'Managed': 'blue', 'Optimised': 'green' };
-    return `<span class="badge badge-${cls[m] || 'blue'}">${m || '—'}</span>`;
   }
 
   function renderTable() {
@@ -266,7 +447,7 @@
     $('#detail-content').innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:start">
         <h2>Submission #${s.id}</h2>
-        <button class="btn btn-outline btn-sm" onclick="$('#detail-modal').classList.add('hidden')">Close</button>
+        <button class="btn btn-outline btn-sm" onclick="document.querySelector('#detail-modal').classList.add('hidden')">Close</button>
       </div>
       <p style="color:var(--ink-2);font-size:.85rem">Submitted ${new Date(s.submitted_at).toLocaleString('en-NG')}</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem 2rem;margin:1.25rem 0;font-size:.9rem">
@@ -275,7 +456,7 @@
         <div><strong>Group:</strong> ${s.division || '—'}</div>
         <div><strong>Overall:</strong> ${s.overall}/5 (${s.maturity})</div>
       </div>
-      ${s.comments ? `<div style="margin:1rem 0;padding:1rem;background:var(--bg);border-radius:8px;font-size:.875rem"><strong>Comments:</strong><br>${s.comments}</div>` : ''}
+      ${s.comments ? `<div style="margin:1rem 0;padding:1rem;background:var(--sunken);border-radius:8px;font-size:.875rem"><strong>Comments:</strong><br>${s.comments}</div>` : ''}
       <h3 style="margin:1.5rem 0 .75rem">Scores by Area</h3>
       <div class="detail-scores">
         ${scores.map(a => `<div class="row"><span>${a.name}</span><span class="score">${a.score}/5</span></div>`).join('')}
@@ -287,14 +468,14 @@
   async function deleteSubmission(id) {
     if (!confirm(`Delete submission #${id}? This cannot be undone.`)) return;
     await api(`/api/admin/submissions/${id}`, { method: 'DELETE' });
-    loadSubmissions();
+    loadAll();
   }
 
   $('#detail-modal').addEventListener('click', e => {
     if (e.target === $('#detail-modal')) $('#detail-modal').classList.add('hidden');
   });
 
-  $('#btn-refresh').addEventListener('click', loadSubmissions);
+  $('#btn-refresh').addEventListener('click', loadAll);
   $('#btn-logout').addEventListener('click', logout);
   $('#btn-export').addEventListener('click', () => {
     window.open(`/api/admin/export?key=${encodeURIComponent(adminKey)}`);
