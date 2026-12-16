@@ -139,6 +139,15 @@ app.post('/api/submissions', async (req, res) => {
   const { role, department, division, answers, scores, overall, maturity, comments } = req.body;
 
   try {
+    // Check for existing submission with identical answers from the same person
+    const existing = await pool.query(
+      `SELECT id, submitted_at FROM submissions WHERE role = $1 AND department = $2 AND division = $3 AND answers = $4`,
+      [role, department, division, JSON.stringify(answers)]
+    );
+    if (existing.rows.length > 0) {
+      return res.json({ ok: true, id: existing.rows[0].id, submitted_at: existing.rows[0].submitted_at, duplicate: true });
+    }
+
     const result = await pool.query(
       `INSERT INTO submissions (role, department, division, answers, scores, overall, maturity, comments)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
